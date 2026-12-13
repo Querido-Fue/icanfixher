@@ -189,11 +189,11 @@ export class AeroLiveChatFeed {
         const l = scene.layout;
         const coreId = activeCoreChat?.coreChatId || activeCoreChat?.id || '';
         const scale = Math.max(.0001, getScaleRatio());
-        const box = activeDonation ? l.giftHistory : l.history;
+        const box = scene.controls?.hud?.historyRect ?? (activeDonation ? l.giftHistory : l.history);
         const base = scene.coreRow?.rect ?? (scene.composer?.expanded ? l.expandedCaption : l.heroDialogue);
         const limitY = base.y - (scene.controls?.hud?.overhang || 0);
         const reduced = !!this.motion?.matches;
-        const geometry = [l.backdrop.w,l.backdrop.h,scale,limitY,!!scene.selectedCoreChatId,!!activeDonation,reduced].join('|');
+        const geometry = [l.backdrop.w,l.backdrop.h,scale,box.x,box.y,box.h,limitY,!!scene.selectedCoreChatId,!!activeDonation,reduced].join('|');
         const revision = [chats.length,chats[0]?.id,chats.at(-1)?.id,coreId].join('|');
         if (this.modal !== scene.earlyEndModalOpen) {
             this.modal = this.flow.hidden = !!scene.earlyEndModalOpen;
@@ -208,6 +208,7 @@ export class AeroLiveChatFeed {
                     left: px(box.x), top: px(box.y), width: px(box.w), height: px(box.h),
                     fontSize: Math.max(13, l.designScale*23/scale) + 'px'
                 });
+                this.root.classList.toggle('short', box.h / scale < 104);
                 this.path = commentTracks(l, scale, limitY - (scene.selectedCoreChatId ? 73*l.designScale : 0), activeDonation);
                 this.reduced = reduced;
                 this.flow.style.fontSize = this.path.size + 'px';

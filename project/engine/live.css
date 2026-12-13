@@ -179,6 +179,27 @@
 .onair-metrics footer { font-weight: 575; font-size: .94em; }
 .onair-metrics.small { padding-block: .41em; font-size: max(11px, 19 * var(--d)); }
 .onair-metrics.small dl { margin-block: .16em .26em; gap: .2em 1em; }
+.onair-metrics.short {
+    display: block;
+    padding: .3em .7em;
+    font-size: 11px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    scrollbar-width: thin;
+}
+.portrait .onair-metrics.short {
+    font-size: clamp(10.5px, 3.15vw, 12px);
+    line-height: 1.14;
+    padding: .25em .52em;
+}
+.portrait .onair-metrics.short dl {
+    grid-template-columns: repeat(4,minmax(0,1fr));
+    margin-block: .36em;
+    gap: .7em;
+    letter-spacing: -.04em;
+}
+.onair-metrics.short:focus-visible { outline: 2px solid #096594; }
 .onair-metrics dl {
     margin: .32em 0 .76em;
     display: grid;
@@ -605,6 +626,12 @@
 .portrait .onair-donation header { font-size: max(14px, 24.5 * var(--d)); }
 .portrait .onair-donation p { font-size: max(12px, 19 * var(--d)); }
 
+@media (max-height: 400px) {
+    .portrait .onair-donation { padding-block: calc(5 * var(--d)); }
+    .portrait .onair-donation header { font-size: max(12px, 24.5 * var(--d)); }
+    .portrait .onair-donation p { font-size: 11px; line-height: 1.15; }
+}
+
 /* 화면을 흐르는 채팅은 메시지만, 목록에서는 작성자와 전문까지 표시합니다. */
 .aero-comments {
     z-index: 2;
@@ -664,6 +691,8 @@
     font-size: 1.32em;
     border-radius: 50%;
 }
+.aero-feed.short header { padding-block: 0; font-size: .92em; }
+.aero-feed.short li { padding-block: .23em; }
 .aero-feed .feed-close:hover { background: #c1eeff36; }
 .aero-scroll {
     min-height: 0;

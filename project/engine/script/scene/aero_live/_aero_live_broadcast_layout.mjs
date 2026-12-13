@@ -77,7 +77,7 @@ export function createBroadcastLayout({ x = 0, w, h, scaleRatio = 1, coreActions
     const giftWidth = portrait ? W - 2*pad : compact ? 438 : 492;
     const giftLeft = center - giftWidth / 2;
     // 실제 글꼴의 최소 크기에서도 후원자의 이름·최장 문장·타이머를 함께 표시합니다.
-    const copyH = portrait ? 150 : compact ? Math.max(148, (unit < .55 ? 98 : 92) / unit)
+    const copyH = portrait ? Math.min(187, Math.max(150, 70/unit)) : compact ? Math.max(148, (unit < .55 ? 98 : 92) / unit)
         : Math.max(143, 90 / unit);
     const actionH = portrait ? 86 : compact ? 77 : 82;
     const artSpace = H - bottom - Math.max(captionHeight, 78/unit) - giftTop - copyH - actionH - 12;
@@ -107,6 +107,22 @@ export function createBroadcastLayout({ x = 0, w, h, scaleRatio = 1, coreActions
         chatExample: expandedCaption, coreExample: core, freeChatCount: launcher,
         donationArea, donationCard, giftCaption, donationAlert: giftGraphic,
         donationActionRects: grid(instructions, giftLeft, giftActionsY, giftWidth, actionH, 6)
+    };
+}
+
+/** 긴 답변으로 올라간 자막과 관리 버튼 위까지만 보조 창을 펼칩니다. */
+export function fitBroadcastPanels(l, { captionTop, coreTop, donation }) {
+    // 가로로 긴 소형 기기에서는 오른쪽에 있는 핵심 채팅의 반대편을 사용합니다.
+    const left = l.compact && coreTop != null && !donation;
+    const limit = (left || coreTop == null ? captionTop : Math.min(captionTop, coreTop)) - 10 * l.designScale;
+    const fit = box => {
+        const x = left ? l.backdrop.x + l.safe : box.x;
+        const y = left ? l.endButton.y + l.endButton.h + l.gap : box.y;
+        return { x, y, w: box.w, h: Math.max(0, Math.min(box.h, limit - y)) };
+    };
+    return {
+        history: fit(donation ? l.giftHistory : l.history),
+        metrics: fit(donation ? l.giftMetrics : l.producerFrame)
     };
 }
 

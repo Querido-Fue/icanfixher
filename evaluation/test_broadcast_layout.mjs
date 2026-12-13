@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createBroadcastLayout } from '../project/engine/script/scene/aero_live/_aero_live_broadcast_layout.mjs';
+import { createBroadcastLayout, fitBroadcastPanels } from '../project/engine/script/scene/aero_live/_aero_live_broadcast_layout.mjs';
 import { pinnedChatRow } from '../project/engine/script/scene/aero_live/_aero_live_chat_layout.mjs';
 import { wrapBroadcastText } from '../project/engine/script/scene/aero_live/_aero_live_widgets.mjs';
 import { broadcastText, displayedViewerCount, clock, delta } from '../project/engine/script/scene/aero_live/_aero_live_display_text.mjs';
@@ -60,6 +60,24 @@ test('Wireframe ver3 가장 오른쪽 2번안과 채팅 입력 상태의 원본 
     assert.equal(l.composer.w, 581);
     assert.equal(l.donationAlert.y, 166);
     assert.ok(Math.abs(l.donationAlert.x - 135.86) < .1);
+});
+
+test('여러 줄 자막 위에서 기록과 지표가 현재 사건의 조작 영역을 피합니다', () => {
+    for (const [w,h] of [[320,320],[320,480],[390,844],[512,288],[600,350],[844,390],[1280,720],[1920,1080]]) {
+        const l = createBroadcastLayout({ w, h, coreActions, instructions });
+        for (const core of [l.normalChatArea, l.managedChatArea, l.coreActionRects[0], null]) {
+            const caption = core === l.managedChatArea ? l.expandedCaption : l.heroDialogue;
+            const lift = 24;
+            const panels = fitBroadcastPanels(l, {
+                captionTop: caption.y - lift, coreTop: core ? core.y - lift : null, donation: !core
+            });
+            const blocked = core ? { ...core, y: core.y - lift } : l.donationArea;
+            for (const panel of Object.values(panels)) {
+                inside(l.backdrop, l.endButton, l.topBar, panel, blocked);
+                assert.ok(panel.y + panel.h < caption.y - lift);
+            }
+        }
+    }
 });
 
 test('일반 채팅이 밀려도 핵심 채팅의 id와 위치를 유지합니다', () => {

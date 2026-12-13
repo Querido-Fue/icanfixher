@@ -11,20 +11,24 @@ const topics = ['game','cooking','chatting','movie','issue'];
 const events = ['intro','core','gift','core','gift'];
 const responses = ['accept','deny','joy','anger','sadness','fun'];
 
-function inspect() {
+function inspect(longReply = false) {
     const s = window.Game.systemHandler.sceneSystem.scene;
     const bad = [], seen = [];
     const selectors = [
         '.aero-live-controls button', '.onair-notice', '.onair-subtitle', '.onair-subtitle p',
         '.onair-progress', '.onair-audience', '.onair-donation', '.onair-donation header',
-        '.onair-donation p', '.donation-timer', '.aero-compose-open', '.aero-compose-field'
+        '.onair-donation p', '.donation-timer', '.aero-compose-open', '.aero-compose-field',
+        '.aero-feed', '.aero-feed header', '.onair-metrics', '.onair-metrics header',
+        '.onair-metrics dl', '.onair-metrics footer'
     ];
     for (const el of document.querySelectorAll(selectors.join(','))) {
         if (!el.clientWidth || !el.clientHeight || getComputedStyle(el).visibility === 'hidden') continue;
         const r = el.getBoundingClientRect();
         const id = el.dataset.action || el.className || el.localName;
         if (r.x < -1 || r.y < -1 || r.right > innerWidth+1 || r.bottom > innerHeight+1) bad.push(['edge',id]);
-        if (el.scrollWidth > el.clientWidth+2 || el.scrollHeight > el.clientHeight+2) {
+        const scrollable = longReply && el.matches('.onair-subtitle p.long') && el.tabIndex === 0
+            && getComputedStyle(el).pointerEvents === 'auto';
+        if (el.scrollWidth > el.clientWidth+2 || (!scrollable && el.scrollHeight > el.clientHeight+2)) {
             bad.push(['clip',id,el.clientWidth,el.scrollWidth,el.clientHeight,el.scrollHeight]);
         }
         for (const [other,b,key] of seen) {
@@ -124,6 +128,64 @@ await withGame(async ({ page, frames, requests }) => {
         await button('다른 주제 선택').click();
         await list.first().waitFor();
     }
+    // 서버 계약의 120자 답변을 유지한 채 관리 메뉴, 지표와 기록을 조합합니다.
+    await list.first().click();
+    const extremes = [[320,320], [320,400], [320,480], [390,844], [440,360], [480,320],
+        [512,288], [568,320], [600,350], [844,390], [768,1024], [1280,720], [1920,1080]];
+    const chat = page.locator('.aero-live-composer input');
+    const draft = '방송 마치고 푹 쉬어요';
+    let inspected = 0, typed = false;
+    for (const event of ['core','gift']) {
+        await advance(event);
+        await page.evaluate(() => {
+            const s = window.Game.systemHandler.sceneSystem.scene;
+            // 여러 뷰포트에서 같은 순간을 검사하기 위해 이 브라우저의 사건 시각만 고정합니다.
+            window.resumeRun = s.fixedUpdate;
+            s.fixedUpdate = () => {};
+            s.heroResponseText = '정말 고마워요. 지금까지 계속 기다려 주셨군요! 다음 방송은 어떤 주제로 이야기하면 좋을까요? '.repeat(3).slice(0,119) + '!';
+            s.heroResponseSecondsRemaining = 600;
+        });
+        const modes = event === 'core' ? ['manage','input'] : ['input'];
+        for (const mode of modes) {
+            if (mode === 'manage') await action('core').click();
+            for (const [width,height] of extremes) {
+                await page.setViewportSize({ width, height });
+                await frames(4);
+                for (const panel of ['방송 지표','채팅 기록']) {
+                    if (mode === 'input') {
+                        if (!await chat.isVisible()) await button('채팅 입력 열기').click();
+                        if (!typed) {
+                            await chat.fill(draft);
+                            typed = true;
+                        }
+                        assert.equal(await chat.inputValue(), draft);
+                    }
+                    await button(panel).click();
+                    await frames(6);
+                    const result = await page.evaluate(inspect, true);
+                    const context = JSON.stringify({event,mode,width,height,panel,result});
+                    assert.deepEqual(result.bad, [], context);
+                    assert.equal(result.caption.length, 120);
+                    const panelName = panel === '방송 지표' ? 'onair-metrics' : 'aero-feed';
+                    assert.ok(result.controls.some(k => k.startsWith(panelName)), context);
+                    if (mode === 'manage') assert.ok(['kick','ignore'].every(k => result.controls.includes(k)), context);
+                    if (event === 'core') assert.ok(result.controls.includes('delete'), context);
+                    else assert.ok(responses.every(k => result.controls.includes(k)), context);
+                    if (mode === 'input') assert.equal(await chat.inputValue(), draft, context);
+                    await button(panel).click();
+                    await frames(2);
+                    inspected++;
+                }
+            }
+            if (await chat.isVisible()) await button('채팅 입력 접기').click();
+        }
+        await page.evaluate(() => {
+            window.Game.systemHandler.sceneSystem.scene.fixedUpdate = window.resumeRun;
+            delete window.resumeRun;
+        });
+        await action(event === 'core' ? 'delete' : 'joy').click();
+    }
+    console.log('긴 답변과 지표·기록, 관리 메뉴, 입력 초안 보존', inspected + '가지 조합 검증 완료', target);
     assert.equal(requests.filter(url => url.endsWith('/api')).length, 0);
     console.log('다섯 주제 25구간, 후원 응답 6종, 입력창 개폐와 재방송', comparisons + '가지 배치 검증 완료', target);
 }, { page: { reducedMotion: 'reduce' } });

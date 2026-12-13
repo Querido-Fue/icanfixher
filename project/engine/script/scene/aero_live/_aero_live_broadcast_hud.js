@@ -1,4 +1,4 @@
-import { fitBroadcastKeyboard } from './_aero_live_broadcast_layout.mjs';
+import { fitBroadcastKeyboard, fitBroadcastPanels } from './_aero_live_broadcast_layout.mjs';
 import { broadcastText, clock, delta, displayedViewerCount, integer, number } from './_aero_live_display_text.mjs';
 
 export function node(tag, name, parent, label = '') {
@@ -110,9 +110,7 @@ export class AeroLiveBroadcastHud {
             this.currentCaption = null;
             position(this.live, l.topBar, scale);
             position(this.history, l.chatHistoryButton, scale);
-            const stats = donated ? l.giftMetrics : l.producerFrame;
-            position(this.metrics, stats, scale);
-            this.metrics.classList.toggle('small', stats.h / l.designScale < 260);
+            this.panelCaption = null;
             position(this.gift, l.donationCard, scale);
         }
         if (this.currentCaption === rect) return;
@@ -123,6 +121,34 @@ export class AeroLiveBroadcastHud {
             left: rect.x / scale + 'px', width: rect.w / scale + 'px',
             bottom: bottom + 'px', minHeight: rect.h / scale + 'px'
         });
+    }
+
+    #panels(scene, scale) {
+        const l = this.layout;
+        const captionTop = this.currentCaption.y - this.overhang;
+        const row = scene.coreRow?.rect;
+        const options = scene.selectedCoreChatId ? l.coreActionRects[0] : row;
+        const coreTop = options ? options.y - this.overhang : null;
+        if (captionTop !== this.panelCaption || coreTop !== this.panelCore) {
+            this.panelCaption = captionTop;
+            this.panelCore = coreTop;
+            const panels = fitBroadcastPanels(l, { captionTop, coreTop, donation: this.donated });
+            this.historyRect = panels.history;
+            const stats = panels.metrics;
+            this.panelHeight = stats.h / scale;
+            if (l.portrait && this.panelHeight < 92) {
+                stats.x = l.backdrop.x + l.safe;
+                stats.w = l.backdrop.w - 2 * l.safe;
+            }
+            position(this.metrics, stats, scale);
+            this.metrics.classList.toggle('small', stats.h < 260 * l.designScale || this.panelHeight < 117);
+            this.metrics.classList.toggle('short', this.panelHeight < 92);
+            this.metrics.tabIndex = this.panelHeight < 92 ? 0 : -1;
+        }
+        // 지표나 채팅 기록을 읽을 높이가 부족할 때만 입력창을 접고 초안은 보존합니다.
+        if ((!this.metrics.hidden || this.feed.open) && this.panelHeight < 88 && scene.composer?.expanded) {
+            scene.composer.close();
+        }
     }
 
     #status(scene) {
@@ -248,6 +274,7 @@ export class AeroLiveBroadcastHud {
             this.line.classList.toggle('long', overflow);
         }
         this.#keyboard(scene, scale);
+        this.#panels(scene, scale);
         if (this.toast !== scene.toastText) {
             this.toast = scene.toastText;
             this.notice.hidden = !this.toast;
