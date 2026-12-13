@@ -1,5 +1,6 @@
 {
     "name": "i_can_fix_her",
+    "type": "module",
     "version": "0.4",
     "main": "engine/index.html",
     "nodejs": true,

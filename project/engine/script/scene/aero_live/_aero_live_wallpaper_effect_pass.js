@@ -1,277 +1,20 @@
+import { AERO_LIVE_SCENE_CONSTANTS } from '../../data/scene/aero_live/aero_live_scene_constants.js';
+import { PROGRAM_UNIFORMS, FRAGMENT_BODIES } from './_aero_live_bay_shaders.mjs';
+
+const CONFIG = AERO_LIVE_SCENE_CONSTANTS.ASSET.WALLPAPER;
 const DEFAULT_ASSET_PATHS = Object.freeze({
-    base: '../asset/image/aero_live/wallpaper/ocean_rings_base.png',
-    waterNormal: '../asset/image/aero_live/wallpaper/ocean_rings_normal.png',
-    waterMask: '../asset/image/aero_live/wallpaper/ocean_rings_water_mask.png',
-    cursorMask: '../asset/image/aero_live/wallpaper/ocean_rings_cursor_mask.png'
+    base: CONFIG.BASE_PATH,
+    waterNormal: CONFIG.NORMAL_PATH,
+    waterMask: CONFIG.WATER_MASK_PATH,
+    cursorMask: CONFIG.CURSOR_MASK_PATH
 });
 
-const ORIGINAL_PARAMETERS = Object.freeze({
-    referenceWidth: 1920,
-    referenceHeight: 1080,
-    simulationWidth: 512,
-    simulationHeight: 288,
-    water: Object.freeze({
-        animationSpeed: 0.12,
-        ratio: 1.0,
-        rippleStrength: 0.090000004,
-        scale: 1.0,
-        scrollDirection: 1.5296264,
-        scrollSpeed: 0.079999998
-    }),
-    cursor: Object.freeze({
-        rippleScale: 0.30000001,
-        rippleSpeed: 0.5,
-        rippleDecay: 1.0,
-        rippleStrength: 0.5
-    })
-});
-
-const PROGRAM_UNIFORMS = Object.freeze({
-    copy: Object.freeze(['u_texture']),
-    apply: Object.freeze([
-        'u_force',
-        'u_frameTime',
-        'u_pointerCurrent',
-        'u_pointerLast',
-        'u_pointScale',
-        'u_pointerDown'
-    ]),
-    simulate: Object.freeze([
-        'u_force',
-        'u_collisionMask',
-        'u_frameTime',
-        'u_resolution',
-        'u_rippleSpeed',
-        'u_rippleDecay'
-    ]),
-    water: Object.freeze([
-        'u_base',
-        'u_waterMask',
-        'u_normal',
-        'u_time',
-        'u_baseResolution',
-        'u_animationSpeed',
-        'u_ratio',
-        'u_strength',
-        'u_scale',
-        'u_scrollDirection',
-        'u_scrollSpeed'
-    ]),
-    combine: Object.freeze(['u_force', 'u_water', 'u_strength'])
-});
-
-const FRAGMENT_BODIES = Object.freeze({
-    copy: `
-        uniform sampler2D u_texture;
-
-        void main() {
-            FRAG_COLOR = SAMPLE_2D(u_texture, v_uv);
-        }
-    `,
-    apply: `
-        uniform sampler2D u_force;
-        uniform float u_frameTime;
-        uniform vec2 u_pointerCurrent;
-        uniform vec2 u_pointerLast;
-        uniform vec2 u_pointScale;
-        uniform float u_pointerDown;
-
-        void main() {
-            vec4 albedo = SAMPLE_2D(u_force, v_uv);
-            vec2 lineDelta = u_pointerCurrent - u_pointerLast;
-            vec2 textureDelta = v_uv - u_pointerLast;
-            float lineLength = length(lineDelta) + 0.0001;
-            lineDelta /= lineLength;
-            float distanceOnLine = dot(lineDelta, textureDelta);
-            float rayMask = max(
-                step(0.0, distanceOnLine) * step(distanceOnLine, lineLength),
-                step(lineLength, 0.1)
-            );
-            distanceOnLine = clamp(distanceOnLine / lineLength, 0.0, 1.0) * lineLength;
-            vec2 positionOnLine = u_pointerLast + lineDelta * distanceOnLine;
-            vec2 pointerDelta = (v_uv - positionOnLine) * u_pointScale;
-            float pointerDistance = clamp(1.0 - length(pointerDelta), 0.0, 1.0) * rayMask;
-            float timeAmount = min(1.0 / 30.0, u_frameTime) / 0.02;
-            float pointerMoveAmount = length(u_pointerCurrent - u_pointerLast) * 100.0;
-            float inputStrength = pointerDistance * timeAmount
-                * (pointerMoveAmount + u_pointerDown * 5.0);
-            vec2 impulseDirection = clamp(pointerDelta, vec2(-1.0), vec2(1.0));
-            vec4 colorAdd = vec4(
-                step(0.0, impulseDirection.x) * impulseDirection.x * inputStrength,
-                step(0.0, impulseDirection.y) * impulseDirection.y * inputStrength,
-                step(impulseDirection.x, 0.0) * -impulseDirection.x * inputStrength,
-                step(impulseDirection.y, 0.0) * -impulseDirection.y * inputStrength
-            );
-            FRAG_COLOR = albedo + colorAdd;
-        }
-    `,
-    simulate: `
-        uniform sampler2D u_force;
-        uniform sampler2D u_collisionMask;
-        uniform float u_frameTime;
-        uniform vec2 u_resolution;
-        uniform float u_rippleSpeed;
-        uniform float u_rippleDecay;
-
-        vec4 sampleForce(vec4 a, vec4 b, vec4 c) {
-            return max(a, max(b, c));
-        }
-
-        void main() {
-            vec2 source = v_uv;
-            vec2 simulationTexel = 1.0 / u_resolution;
-            vec2 rippleOffset = simulationTexel * 100.0 * u_rippleSpeed
-                * min(1.0 / 30.0, u_frameTime);
-            vec2 insideRipple = rippleOffset * 1.61;
-            vec2 outsideRipple = rippleOffset;
-
-            float reflectUp = step(1.0 - simulationTexel.y, source.y);
-            float reflectDown = step(source.y, simulationTexel.y);
-            float reflectLeft = step(1.0 - simulationTexel.x, source.x);
-            float reflectRight = step(source.x, simulationTexel.x);
-
-            float inverseMaskCenter = 1.0
-                - step(0.5, SAMPLE_2D(u_collisionMask, source).r);
-            vec2 maskOffset = insideRipple;
-            float maskUp = SAMPLE_2D(
-                u_collisionMask,
-                source + vec2(0.0, -maskOffset.y)
-            ).r * inverseMaskCenter;
-            float maskDown = SAMPLE_2D(
-                u_collisionMask,
-                source + vec2(0.0, maskOffset.y)
-            ).r * inverseMaskCenter;
-            float maskLeft = SAMPLE_2D(
-                u_collisionMask,
-                source + vec2(-maskOffset.x, 0.0)
-            ).r * inverseMaskCenter;
-            float maskRight = SAMPLE_2D(
-                u_collisionMask,
-                source + vec2(maskOffset.x, 0.0)
-            ).r * inverseMaskCenter;
-
-            reflectDown = step(0.5, reflectDown + maskUp);
-            reflectUp = step(0.5, reflectUp + maskDown);
-            reflectRight = step(0.5, reflectRight + maskLeft);
-            reflectLeft = step(0.5, reflectLeft + maskRight);
-
-            vec4 up = sampleForce(
-                SAMPLE_2D(u_force, source + vec2(0.0, -insideRipple.y)),
-                SAMPLE_2D(u_force, source + vec2(-outsideRipple.x, -outsideRipple.y)),
-                SAMPLE_2D(u_force, source + vec2(outsideRipple.x, -outsideRipple.y))
-            );
-            vec4 down = sampleForce(
-                SAMPLE_2D(u_force, source + vec2(0.0, insideRipple.y)),
-                SAMPLE_2D(u_force, source + vec2(-outsideRipple.x, outsideRipple.y)),
-                SAMPLE_2D(u_force, source + vec2(outsideRipple.x, outsideRipple.y))
-            );
-            vec4 left = sampleForce(
-                SAMPLE_2D(u_force, source + vec2(-insideRipple.x, 0.0)),
-                SAMPLE_2D(u_force, source + vec2(-outsideRipple.x, -outsideRipple.y)),
-                SAMPLE_2D(u_force, source + vec2(-outsideRipple.x, outsideRipple.y))
-            );
-            vec4 right = sampleForce(
-                SAMPLE_2D(u_force, source + vec2(insideRipple.x, 0.0)),
-                SAMPLE_2D(u_force, source + vec2(outsideRipple.x, -outsideRipple.y)),
-                SAMPLE_2D(u_force, source + vec2(outsideRipple.x, outsideRipple.y))
-            );
-
-            vec4 force = vec4(0.0);
-            force.x += up.x;
-            force.z += up.z;
-            force.y += up.y;
-            force.x += down.x;
-            force.z += down.z;
-            force.w += down.w;
-            force.x += left.x;
-            force.y += left.y;
-            force.w += left.w;
-            force.z += right.z;
-            force.y += right.y;
-            force.w += right.w;
-            force *= 1.0 / 3.0;
-
-            vec4 forceCopy = force;
-            force.y = mix(force.y, forceCopy.w, reflectDown);
-            force.w = mix(force.w, forceCopy.y, reflectUp);
-            force.x = mix(force.x, forceCopy.z, reflectRight);
-            force.z = mix(force.z, forceCopy.x, reflectLeft);
-
-            float drop = max(
-                1.001 / 255.0,
-                1.5 / 255.0 * (u_frameTime / 0.02) * u_rippleDecay
-            );
-            force -= drop;
-            force *= inverseMaskCenter;
-            FRAG_COLOR = force;
-        }
-    `,
-    water: `
-        uniform sampler2D u_base;
-        uniform sampler2D u_waterMask;
-        uniform sampler2D u_normal;
-        uniform float u_time;
-        uniform vec2 u_baseResolution;
-        uniform float u_animationSpeed;
-        uniform float u_ratio;
-        uniform float u_strength;
-        uniform float u_scale;
-        uniform float u_scrollDirection;
-        uniform float u_scrollSpeed;
-
-        vec2 rotateVector(vec2 value, float angle) {
-            float sine = sin(angle);
-            float cosine = cos(angle);
-            return vec2(
-                cosine * value.x - sine * value.y,
-                sine * value.x + cosine * value.y
-            );
-        }
-
-        void main() {
-            float mask = SAMPLE_2D(u_waterMask, v_uv).r;
-            vec2 scroll = rotateVector(vec2(0.0, 1.0), u_scrollDirection)
-                * u_scrollSpeed * u_scrollSpeed * u_time;
-            vec4 rippleCoordinates = vec4(
-                v_uv + u_time * u_animationSpeed * u_animationSpeed + scroll,
-                v_uv * 1.333 - u_time * u_animationSpeed * u_animationSpeed + scroll
-            );
-            rippleCoordinates *= u_scale;
-            float aspect = u_baseResolution.x / max(1.0, u_baseResolution.y);
-            rippleCoordinates.xz *= aspect;
-            rippleCoordinates.yw *= u_ratio;
-
-            vec3 normalA = SAMPLE_2D(u_normal, rippleCoordinates.xy).xyz * 2.0 - 1.0;
-            vec3 normalB = SAMPLE_2D(u_normal, rippleCoordinates.zw).xyz * 2.0 - 1.0;
-            vec3 normal = normalize(vec3(normalA.xy + normalB.xy, normalA.z));
-            vec2 source = v_uv + normal.xy * u_strength * u_strength * mask;
-            FRAG_COLOR = SAMPLE_2D(u_base, source);
-        }
-    `,
-    combine: `
-        uniform sampler2D u_force;
-        uniform sampler2D u_water;
-        uniform float u_strength;
-
-        void main() {
-            vec4 albedo = SAMPLE_2D(u_force, v_uv);
-            albedo *= albedo;
-            vec2 direction = vec2(albedo.r - albedo.b, albedo.g - albedo.a);
-            vec2 offset = direction * (-0.1 * u_strength);
-            FRAG_COLOR = SAMPLE_2D(u_water, v_uv + offset);
-        }
-    `
-});
-
-/** Wallpaper Engine 원본 scene의 asset 기본 경로입니다. */
 export const AERO_LIVE_WALLPAPER_ASSET_PATHS = DEFAULT_ASSET_PATHS;
-
-/** Wallpaper Engine 원본 scene의 수치 파라미터입니다. */
-export const AERO_LIVE_WALLPAPER_PARAMETERS = ORIGINAL_PARAMETERS;
+export const AERO_LIVE_WALLPAPER_PARAMETERS = CONFIG;
 
 /**
- * Wallpaper Engine scene에서 추출한 water/cursor ripple을 단일 WebGL 컨텍스트에서 실행합니다.
- * GL 리소스는 첫 render 시점에만 생성하며, 최종 출력 FBO는 호출자가 소유합니다.
+ * 직접 캡처한 여름 만과 실시간 파동장을 공용 WebGL에 합성합니다.
+ * 시뮬레이션 버퍼는 이 객체가, 최종 화면 버퍼는 오버레이가 소유합니다.
  */
 export class AeroLiveWallpaperEffectPass {
     /**
@@ -311,6 +54,9 @@ export class AeroLiveWallpaperEffectPass {
         this.pointerCurrent = { x: 0.5, y: 0.5 };
         this.pointerLast = { x: 0.5, y: 0.5 };
         this.pointerInitialized = false;
+        this.previousDown = 0;
+        this.burst = { x: .5, y: .5, time: -10 };
+        this.motionPreference = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
         this.paused = false;
         this.pauseStartedSeconds = null;
         this.pausedDurationSeconds = 0;
@@ -331,6 +77,8 @@ export class AeroLiveWallpaperEffectPass {
         this.shaderStatus = {};
         this.fboStatus = {};
         this.metrics = {
+            pointerMoves: 0,
+            clicks: 0,
             contextLosses: 0,
             renders: 0,
             fullFrames: 0,
@@ -352,6 +100,8 @@ export class AeroLiveWallpaperEffectPass {
     /** 포인터 이력을 다음 유효 좌표에서 다시 시작하게 합니다. */
     resetPointer() {
         this.pointerInitialized = false;
+        this.previousDown = 0;
+        this.burst.time = -10;
     }
 
     /** 튜토리얼처럼 정적 backdrop이 필요한 동안 ripple 계산을 멈춥니다. */
@@ -396,8 +146,8 @@ export class AeroLiveWallpaperEffectPass {
      * @param {WebGLFramebuffer|null} [options.framebuffer] - target 대신 전달할 최종 FBO입니다.
      * @param {number} options.width - 출력 backing-store 너비입니다.
      * @param {number} options.height - 출력 backing-store 높이입니다.
-     * @param {number} [options.timeSeconds] - 원본 g_Time에 대응하는 시각입니다.
-     * @param {number} [options.deltaSeconds] - 원본 g_Frametime에 대응하는 프레임 간격입니다.
+     * @param {number} [options.timeSeconds] - 표시용 누적 시각입니다.
+     * @param {number} [options.deltaSeconds] - 표시 프레임의 간격입니다.
      * @param {{u:number,v:number,leftDown?:boolean,inside?:boolean}} [options.pointer] - top-down 정규화 포인터입니다.
      * @param {boolean} [options.resetPointer] - 포인터 이력 초기화 여부입니다.
      * @returns {object} 렌더 결과와 최종 texture 정보입니다.
@@ -522,6 +272,10 @@ export class AeroLiveWallpaperEffectPass {
         if (this.destroyed) return;
         this.destroyed = true;
         this.#releaseGLResources();
+        for (const record of Object.values(this.assets)) {
+            record.cancel?.();
+            record.image = null;
+        }
         this.gl = null;
         this.lastOutputTarget = null;
         this.ready = false;
@@ -566,56 +320,32 @@ export class AeroLiveWallpaperEffectPass {
                 settle(true);
                 return;
             }
-            image.onload = () => settle(true);
-            image.onerror = () => settle(false, 'asset-load-failed');
+            const complete = () => settle(true);
+            const fail = () => settle(false, 'asset-load-failed');
+            image.onload = complete;
+            image.onerror = fail;
+            record.cancel = () => {
+                if (image.onload === complete) image.onload = null;
+                if (image.onerror === fail) image.onerror = null;
+                settle(false, 'disposed');
+                record.cancel = null;
+            };
             if (!suppliedImage) image.src = path;
         });
         return record;
     }
 
-    #normalizeParameters(parameters) {
-        const water = parameters.water || parameters.WATER || {};
-        const cursor = parameters.cursor || parameters.CURSOR || {};
-        const finite = (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback;
+    #normalizeParameters(options) {
+        const config = { ...CONFIG, ...options };
+        const water = { ...CONFIG.WATER, ...options.WATER };
+        const cursor = { ...CONFIG.CURSOR, ...options.CURSOR };
         return Object.freeze({
-            referenceWidth: Math.max(1, Math.round(finite(
-                parameters.referenceWidth ?? parameters.MAX_EFFECT_WIDTH,
-                ORIGINAL_PARAMETERS.referenceWidth
-            ))),
-            referenceHeight: Math.max(1, Math.round(finite(
-                parameters.referenceHeight ?? parameters.MAX_EFFECT_HEIGHT,
-                ORIGINAL_PARAMETERS.referenceHeight
-            ))),
-            simulationWidth: Math.max(1, Math.round(finite(
-                parameters.simulationWidth ?? parameters.SIMULATION_WIDTH,
-                ORIGINAL_PARAMETERS.simulationWidth
-            ))),
-            simulationHeight: Math.max(1, Math.round(finite(
-                parameters.simulationHeight ?? parameters.SIMULATION_HEIGHT,
-                ORIGINAL_PARAMETERS.simulationHeight
-            ))),
-            water: Object.freeze({
-                animationSpeed: finite(water.animationSpeed ?? water.ANIMATION_SPEED,
-                    ORIGINAL_PARAMETERS.water.animationSpeed),
-                ratio: finite(water.ratio ?? water.RATIO, ORIGINAL_PARAMETERS.water.ratio),
-                rippleStrength: finite(water.rippleStrength ?? water.strength ?? water.STRENGTH,
-                    ORIGINAL_PARAMETERS.water.rippleStrength),
-                scale: finite(water.scale ?? water.SCALE, ORIGINAL_PARAMETERS.water.scale),
-                scrollDirection: finite(water.scrollDirection ?? water.SCROLL_DIRECTION,
-                    ORIGINAL_PARAMETERS.water.scrollDirection),
-                scrollSpeed: finite(water.scrollSpeed ?? water.SCROLL_SPEED,
-                    ORIGINAL_PARAMETERS.water.scrollSpeed)
-            }),
-            cursor: Object.freeze({
-                rippleScale: finite(cursor.rippleScale ?? cursor.scale ?? cursor.SCALE,
-                    ORIGINAL_PARAMETERS.cursor.rippleScale),
-                rippleSpeed: finite(cursor.rippleSpeed ?? cursor.speed ?? cursor.SPEED,
-                    ORIGINAL_PARAMETERS.cursor.rippleSpeed),
-                rippleDecay: finite(cursor.rippleDecay ?? cursor.decay ?? cursor.DECAY,
-                    ORIGINAL_PARAMETERS.cursor.rippleDecay),
-                rippleStrength: finite(cursor.rippleStrength ?? cursor.strength ?? cursor.STRENGTH,
-                    ORIGINAL_PARAMETERS.cursor.rippleStrength)
-            })
+            referenceWidth: config.MAX_EFFECT_WIDTH,
+            referenceHeight: config.MAX_EFFECT_HEIGHT,
+            simulationWidth: config.SIMULATION_WIDTH,
+            simulationHeight: config.SIMULATION_HEIGHT,
+            water: Object.freeze({ currentX: water.CURRENT_X, currentY: water.CURRENT_Y, refraction: water.REFRACTION }),
+            cursor: Object.freeze({ radius: cursor.RADIUS, speed: cursor.SPEED, damping: cursor.DAMPING, strength: cursor.STRENGTH })
         });
     }
 
@@ -1109,87 +839,72 @@ export class AeroLiveWallpaperEffectPass {
         return delta;
     }
 
-    #renderFull(framebuffer, width, height, timeSeconds, deltaSeconds) {
-        const simulationA = this.resources.simulationA;
-        const simulationB = this.resources.simulationB;
-        const waterTarget = this.resources.waterTarget;
+    #renderFull(framebuffer, width, height, time, delta) {
+        const { simulationA, simulationB, waterTarget } = this.resources;
         if (!simulationA || !simulationB || !waterTarget) return false;
-        this.#renderApply(simulationB.texture, simulationA.framebuffer, deltaSeconds);
+        const gl = this.gl;
+        const { simulationWidth: w, simulationHeight: h, cursor } = this.parameters;
+        const pressed = this.pointerDown && !this.previousDown;
+        this.previousDown = this.pointerDown;
+        if (pressed) {
+            this.burst.x = this.pointerCurrent.x;
+            this.burst.y = this.pointerCurrent.y;
+            this.burst.time = time;
+            this.metrics.clicks++;
+        }
+        const motion = Math.hypot(this.pointerCurrent.x - this.pointerLast.x, this.pointerCurrent.y - this.pointerLast.y);
+        if (motion > .00001) this.metrics.pointerMoves++;
+        const apply = this.#beginPass('apply', simulationA.framebuffer, w, h).uniforms;
+        this.#bindTexture(simulationB.texture, 0, apply.u_state);
+        gl.uniform2f(apply.u_previous, this.pointerLast.x, this.pointerLast.y);
+        gl.uniform2f(apply.u_position, this.pointerCurrent.x, this.pointerCurrent.y);
+        gl.uniform1f(apply.u_radius, cursor.radius);
+        gl.uniform1f(apply.u_tap, pressed ? 1 : 0);
+        gl.uniform1f(apply.u_drag, this.pointerDown);
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
         this.lastPassOrder.push('apply');
-        this.#renderSimulation(simulationA.texture, simulationB.framebuffer, deltaSeconds);
+
+        const simulation = this.#beginPass('simulate', simulationB.framebuffer, w, h).uniforms;
+        this.#bindTexture(simulationA.texture, 0, simulation.u_state);
+        this.#bindTexture(this.assets.cursorMask.texture, 1, simulation.u_depth);
+        gl.uniform2f(simulation.u_texel, 1/w, 1/h);
+        // 파동장의 안정 한계 이내에서만 적분합니다. 방송 판정의 고정 시간과는 독립입니다.
+        gl.uniform1f(simulation.u_step, Math.min(1.14, delta * 60));
+        gl.uniform1f(simulation.u_speed, cursor.speed);
+        gl.uniform1f(simulation.u_damping, cursor.damping);
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
         this.lastPassOrder.push('simulate');
-        this.#renderWater(waterTarget.framebuffer, width, height, timeSeconds);
-        this.lastPassOrder.push('water');
-        this.#renderCombine(simulationB.texture, waterTarget.texture, framebuffer, width, height);
+
+        this.#renderWater(waterTarget.framebuffer, width, height, time);
+        const combine = this.#beginPass('combine', framebuffer, width, height).uniforms;
+        this.#bindTexture(simulationB.texture, 0, combine.u_state);
+        this.#bindTexture(waterTarget.texture, 1, combine.u_water);
+        gl.uniform2f(combine.u_texel, 1/w, 1/h);
+        gl.uniform1f(combine.u_strength, cursor.strength);
+        gl.uniform1f(combine.u_pixel, 1/height);
+        gl.uniform1f(combine.u_time, this.motionPreference?.matches ? 0 : time);
+        gl.uniform3f(combine.u_pointer, this.pointerCurrent.x, this.pointerCurrent.y, this.pointerInitialized ? 1 : 0);
+        gl.uniform3f(combine.u_burst, this.burst.x, this.burst.y, Math.min(2, time - this.burst.time));
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
         this.lastPassOrder.push('combine');
         return true;
     }
 
-    #renderApply(forceTexture, framebuffer, deltaSeconds) {
-        const gl = this.gl;
-        const entry = this.#beginPass('apply', framebuffer,
-            this.parameters.simulationWidth, this.parameters.simulationHeight);
-        const uniforms = entry.uniforms;
-        this.#bindTexture(forceTexture, 0, uniforms.u_force);
-        gl.uniform1f(uniforms.u_frameTime, deltaSeconds);
-        gl.uniform2f(uniforms.u_pointerCurrent, this.pointerCurrent.x, this.pointerCurrent.y);
-        gl.uniform2f(uniforms.u_pointerLast, this.pointerLast.x, this.pointerLast.y);
-        const pointScaleX = 60 / Math.max(0.0001, this.parameters.cursor.rippleScale);
-        gl.uniform2f(
-            uniforms.u_pointScale,
-            pointScaleX,
-            pointScaleX * this.parameters.simulationHeight / this.parameters.simulationWidth
-        );
-        gl.uniform1f(uniforms.u_pointerDown, this.pointerDown || 0);
-        gl.drawArrays(gl.TRIANGLES, 0, 6);
-    }
-
-    #renderSimulation(forceTexture, framebuffer, deltaSeconds) {
-        const gl = this.gl;
-        const entry = this.#beginPass('simulate', framebuffer,
-            this.parameters.simulationWidth, this.parameters.simulationHeight);
-        const uniforms = entry.uniforms;
-        this.#bindTexture(forceTexture, 0, uniforms.u_force);
-        this.#bindTexture(this.assets.cursorMask.texture, 1, uniforms.u_collisionMask);
-        gl.uniform1f(uniforms.u_frameTime, deltaSeconds);
-        gl.uniform2f(uniforms.u_resolution,
-            this.parameters.simulationWidth, this.parameters.simulationHeight);
-        gl.uniform1f(uniforms.u_rippleSpeed, this.parameters.cursor.rippleSpeed);
-        gl.uniform1f(uniforms.u_rippleDecay, this.parameters.cursor.rippleDecay);
-        gl.drawArrays(gl.TRIANGLES, 0, 6);
-    }
-
-    #renderWater(framebuffer, width, height, timeSeconds) {
+    #renderWater(framebuffer, width, height, time) {
         const gl = this.gl;
         const entry = this.#beginPass('water', framebuffer, width, height);
         if (!entry) return false;
-        const uniforms = entry.uniforms;
+        const { uniforms } = entry;
+        const { water } = this.parameters;
         this.#bindTexture(this.assets.base.texture, 0, uniforms.u_base);
-        this.#bindTexture(this.assets.waterMask.texture, 1, uniforms.u_waterMask);
-        this.#bindTexture(this.assets.waterNormal.texture, 2, uniforms.u_normal);
-        gl.uniform1f(uniforms.u_time, timeSeconds);
-        gl.uniform2f(uniforms.u_baseResolution,
-            this.assets.base.width || this.parameters.referenceWidth,
-            this.assets.base.height || this.parameters.referenceHeight);
-        gl.uniform1f(uniforms.u_animationSpeed, this.parameters.water.animationSpeed);
-        gl.uniform1f(uniforms.u_ratio, this.parameters.water.ratio);
-        gl.uniform1f(uniforms.u_strength, this.parameters.water.rippleStrength);
-        gl.uniform1f(uniforms.u_scale, this.parameters.water.scale);
-        gl.uniform1f(uniforms.u_scrollDirection, this.parameters.water.scrollDirection);
-        gl.uniform1f(uniforms.u_scrollSpeed, this.parameters.water.scrollSpeed);
+        this.#bindTexture(this.assets.waterMask.texture, 1, uniforms.u_shore);
+        this.#bindTexture(this.assets.waterNormal.texture, 2, uniforms.u_swell);
+        gl.uniform1f(uniforms.u_time, this.motionPreference?.matches ? 0 : time);
+        gl.uniform2f(uniforms.u_current, water.currentX, water.currentY);
+        gl.uniform1f(uniforms.u_amplitude, water.refraction);
         gl.drawArrays(gl.TRIANGLES, 0, 6);
-        if (this.lastPassOrder.length === 0) this.lastPassOrder.push('water');
+        this.lastPassOrder.push('water');
         return true;
-    }
-
-    #renderCombine(forceTexture, waterTexture, framebuffer, width, height) {
-        const gl = this.gl;
-        const entry = this.#beginPass('combine', framebuffer, width, height);
-        const uniforms = entry.uniforms;
-        this.#bindTexture(forceTexture, 0, uniforms.u_force);
-        this.#bindTexture(waterTexture, 1, uniforms.u_water);
-        gl.uniform1f(uniforms.u_strength, this.parameters.cursor.rippleStrength);
-        gl.drawArrays(gl.TRIANGLES, 0, 6);
     }
 
     #renderCopy(texture, framebuffer, width, height) {

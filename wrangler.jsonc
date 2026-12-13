@@ -1,0 +1,27 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "icanfixher-game",
+  "main": "deploy/worker.mjs",
+  "compatibility_date": "2026-09-07",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "head_sampling_rate": 0.05 },
+    "traces": { "enabled": true, "head_sampling_rate": 0.01 }
+  },
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "not_found_handling": "none",
+    "run_worker_first": ["/game/icanfixher/api"]
+  },
+  "services": [
+    { "binding": "AERO_API", "service": "nhn-aero-live-api" }
+  ],
+  "routes": [
+    { "pattern": "jukchang.com/game/icanfixher", "zone_name": "jukchang.com" },
+    { "pattern": "jukchang.com/game/icanfixher/*", "zone_name": "jukchang.com" }
+  ]
+}

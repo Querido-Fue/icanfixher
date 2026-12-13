@@ -16,29 +16,17 @@ export const AERO_LIVE_SCENE_CONSTANTS = Object.freeze({
             })
         }),
         WALLPAPER: Object.freeze({
-            BASE_PATH: '../asset/image/aero_live/wallpaper/ocean_rings_base.png',
-            NORMAL_PATH: '../asset/image/aero_live/wallpaper/ocean_rings_normal.png',
-            WATER_MASK_PATH: '../asset/image/aero_live/wallpaper/ocean_rings_water_mask.png',
-            CURSOR_MASK_PATH: '../asset/image/aero_live/wallpaper/ocean_rings_cursor_mask.png',
+            BASE_PATH: '../asset/image/aero_live/wallpaper/summer_bay.png',
+            NORMAL_PATH: '../asset/image/aero_live/wallpaper/summer_swell.png',
+            WATER_MASK_PATH: '../asset/image/aero_live/wallpaper/summer_shore.png',
+            CURSOR_MASK_PATH: '../asset/image/aero_live/wallpaper/summer_depth.png',
             MAX_EFFECT_WIDTH: 1920,
             MAX_EFFECT_HEIGHT: 1080,
             BLUR_REFRESH_HZ: 10,
             SIMULATION_WIDTH: 512,
             SIMULATION_HEIGHT: 288,
-            WATER: Object.freeze({
-                ANIMATION_SPEED: 0.12,
-                RATIO: 1,
-                STRENGTH: 0.090000004,
-                SCALE: 1,
-                SCROLL_DIRECTION: 1.5296264,
-                SCROLL_SPEED: 0.079999998
-            }),
-            CURSOR: Object.freeze({
-                SCALE: 0.30000001,
-                SPEED: 0.5,
-                DECAY: 1,
-                STRENGTH: 0.5
-            })
+            WATER: Object.freeze({ CURRENT_X: .033, CURRENT_Y: .045, REFRACTION: .017 }),
+            CURSOR: Object.freeze({ RADIUS: .017, SPEED: .335, DAMPING: .975, STRENGTH: 1.12 })
         }),
         LIVE_STAGE_BACKGROUND_PATH: '../asset/image/aero_live/broadcast_background_mac.png',
         DONATION_ALERT_GIF_PATH: '../asset/image/1f33813841b4cc1b.gif',
@@ -144,7 +132,9 @@ export const AERO_LIVE_SCENE_CONSTANTS = Object.freeze({
     }),
     AI: Object.freeze({
         ENABLED: true,
-        PROXY_URL: 'https://api.jukchang.com/v1/aero-live',
+        PROXY_URL: globalThis.location?.origin === 'https://jukchang.com'
+            ? 'https://jukchang.com/game/icanfixher/api'
+            : 'https://api.jukchang.com/v1/aero-live',
         PROXY_VERSION: 'aero-live-proxy-v1',
         PROMPT_REVISION: 'aero-live-chat-v6',
         SCHEMA_VERSION: 'aero-live-ai-v1',

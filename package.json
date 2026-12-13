@@ -1,0 +1,17 @@
+{
+  "name": "icanfixher-game",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "build": "node deploy/build.mjs",
+    "check": "npm run build && node --test evaluation/test_web_deploy.mjs && node evaluation/test_aero_live_proxy_static_security.mjs && wrangler deploy --dry-run",
+    "dev": "npm run build && wrangler dev --local",
+    "deploy": "npm run check && wrangler deploy --strict",
+    "verify": "node deploy/verify.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.0",
+    "wrangler": "4.120.0"
+  }
+}
