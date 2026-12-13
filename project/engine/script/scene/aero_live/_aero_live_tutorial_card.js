@@ -58,9 +58,15 @@ export class AeroLiveTutorialCard {
         }
         const u = layout.pixelScale;
         const scale = Math.max(.0001, getScaleRatio());
-        const width = Math.min(layout.heroDialogue.w, (layout.portrait ? 418 : 478)*u);
-        const left = layout.heroDialogue.x + (layout.heroDialogue.w - width)/2;
-        const bottom = layout.portrait ? layout.normalChatArea.y - 17*u : layout.heroDialogue.y + layout.heroDialogue.h - 12*u;
+        const box = text.targetRect;
+        const screen = layout.backdrop;
+        const gift = state.target === 'producer';
+        const separate = gift && !layout.portrait;
+        const width = Math.min(screen.w - 32*u, (layout.portrait ? 365 : 450)*u,
+            separate ? screen.w - (box.x + box.w) - 44*u : Infinity);
+        const left = separate ? (screen.w + box.x + box.w - width) / 2 : (screen.w - width) / 2;
+        const bottom = gift ? screen.h * (separate ? .72 : .969)
+            : Math.min(screen.h*.78, box.y - 29*u);
         const signature = [left, bottom, width, scale, text.opacity, text.scale, state.canAdvance].join('|');
         const changed = this.index !== state.stepIndex;
         if (!changed && signature === this.signature) return;

@@ -75,7 +75,8 @@ await withGame(async ({ page, frames, shot, requests }) => {
         const s = window.Game.systemHandler.sceneSystem.scene;
         for (let i=0; i<n; i++) s.fixedUpdate();
     }, n);
-    await page.getByRole('log').waitFor();
+    await button('채팅 기록').waitFor();
+    assert.equal(await page.getByRole('log').isVisible(), false);
     await skip(600);
     for (const size of sizes) {
         await fit(...size);
@@ -92,6 +93,7 @@ await withGame(async ({ page, frames, shot, requests }) => {
         await page.waitForFunction(() => !document.fullscreenElement, null, { timeout: 3000 });
     }
     const chat = page.locator('.aero-live-composer input');
+    await button('채팅 입력 열기').click();
     await chat.fill('오늘도 잘 보고 있어요');
     await chat.press('Enter');
     await frames(6);
@@ -105,7 +107,9 @@ await withGame(async ({ page, frames, shot, requests }) => {
     await shot('send-retry');
     await skip(307);
     await frames(5);
+    await button('채팅 기록').click();
     const feed = page.getByRole('log');
+    await feed.waitFor();
     const latest = button('최신 채팅');
     const position = () => feed.evaluate(el => [el.scrollTop, el.scrollHeight - el.clientHeight]);
     const initial = await position();
@@ -125,6 +129,7 @@ await withGame(async ({ page, frames, shot, requests }) => {
     const after = await position();
     assert.ok(Math.abs(after[0]-after[1]) < 3);
 
+    await button('채팅 기록 닫기').click();
     // 응답 대기 중 비트가 끝나도 작성 중인 글과 횟수를 지켜야 합니다.
     await evaluate(() => {
         const s = window.Game.systemHandler.sceneSystem.scene;
@@ -141,7 +146,9 @@ await withGame(async ({ page, frames, shot, requests }) => {
     await page.locator('[data-action="core"]').click();
     await page.locator('[data-action="ignore"]').click();
     await frames(4);
+    await button('채팅 기록').click();
     assert.match(await feed.textContent(), /겁쟁이는 나가라더니/);
+    await button('채팅 기록 닫기').click();
     await evaluate(() => {
         const scene = window.Game.systemHandler.sceneSystem.scene;
         for (let i=0; i<2100 && !scene.snapshot.activeDonation; i++) scene.fixedUpdate();

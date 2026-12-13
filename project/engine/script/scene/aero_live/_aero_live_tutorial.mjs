@@ -7,25 +7,25 @@ export const AERO_LIVE_TUTORIAL_STEPS = Object.freeze([
         id: 'chat-send',
         target: 'chat-send',
         title: '채팅 전송',
-        text: '채팅창에 메시지를 쓰고 전송을 누르면 아쿠아가 직접 답하거나 시청자가 반응할 수 있어요.'
+        text: '자막 왼쪽의 종이비행기를 눌러 글을 쓰고 Enter로 보내세요. 지나간 채팅은 왼쪽 위 말풍선에서 다시 볼 수 있어요.'
     }),
     Object.freeze({
         id: 'free-chat',
         target: 'free-chat-count',
         title: '남은 채팅 횟수',
-        text: '한 방송에 채팅을 세 번 보낼 수 있어요. 파란 구슬 하나가 한 번이에요. 중요한 순간을 위해 남겨 두세요.'
+        text: '한 방송에 채팅을 세 번 보낼 수 있어요. 남은 횟수는 파란 구슬로, 방송 지표는 오른쪽 위 LIVE를 눌러 확인하세요.'
     }),
     Object.freeze({
         id: 'core-chat',
         target: 'core',
         title: '핵심 채팅 관리',
-        text: '강조된 채팅을 누르면 강퇴, 삭제, 무시 중 고를 수 있어요. 빨간 막대가 사라지기 전에 채팅으로 직접 답해도 돼요.'
+        text: '휴지통으로 삭제하거나 빨간 글을 눌러 강퇴·무시할 수 있어요. 시간이 다 되기 전에 채팅으로 직접 답해도 돼요.'
     }),
     Object.freeze({
         id: 'producer-console',
         target: 'producer',
         title: '후원에 답하기',
-        text: '후원이 오면 메시지에 어울리는 반응을 골라 주세요. 선택에 따라 아쿠아의 기분과 방송 지표가 달라져요.'
+        text: '시청자가 후원하면 왼쪽에 뜨는 메시지를 읽고 어울리는 반응을 골라 주세요. 아쿠아의 기분과 방송 지표가 달라져요.'
     })
 ]);
 
@@ -78,7 +78,7 @@ function unionRect(first, second) {
 /** 레이아웃의 현재 단계 대상 영역을 반환합니다. */
 function resolveTargetRect(layout, target) {
     if (target === 'chat-send') {
-        return unionRect(layout?.chatExample || layout?.chatArea, layout?.composer);
+        return unionRect(layout?.launcher || layout?.chatExample || layout?.chatArea, layout?.composer);
     }
     if (target === 'free-chat-count') {
         return safeRect(layout?.freeChatCount);

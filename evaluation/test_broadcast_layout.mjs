@@ -28,18 +28,37 @@ test('방송 영상이 화면을 채우고 채팅·자막·조작 영역이 겹�
         for (const h of [360, 504, 568, 700, 720, 844, 900, 1080]) {
             const l = createBroadcastLayout({ x: 5, w, h, coreActions, instructions });
             assert.deepEqual(l.heroStage, l.backdrop);
-            inside(l.backdrop, l.topBar, l.endButton, l.expand, l.heroDialogue, l.producerFrame,
-                l.donationAlert, l.normalChatArea, l.chatTitleBar, l.composer);
-            inside(l.chatTitleBar, l.freeChatCount);
-            inside(l.normalChatArea, l.managedChatArea, ...l.coreActionRects);
-            inside(l.normalChatArea, l.donationArea);
-            inside(l.normalChatArea, l.coreExample, ...l.coreActionRects);
-            inside(l.producerFrame, ...l.metricRects);
+            const tools = [l.topBar, l.chatHistoryButton, l.endButton, l.expand];
+            const trash = l.coreActionRects.find(r => r.id === 'delete');
+            inside(l.backdrop, ...tools, l.heroDialogue, l.launcher, l.normalChatArea, ...l.coreActionRects);
+            inside(l.backdrop, ...tools, l.expandedCaption, l.composer, l.launcher, l.managedChatArea, trash);
+            inside(l.backdrop, ...tools, l.history, l.heroDialogue, l.launcher, trash);
+            inside(l.backdrop, ...tools, l.producerFrame);
+            inside(l.backdrop, ...tools, l.donationArea, l.heroDialogue, l.launcher);
             inside(l.donationArea, l.donationCard, ...l.donationActionRects);
+            inside(l.donationArea, l.donationAlert);
+            assert.ok(l.donationArea.y + l.donationArea.h < l.actor.y + l.actor.h*.31
+                || l.donationArea.x + l.donationArea.w < l.actor.x + l.actor.w*.39);
+            assert.equal(l.launcher.x < l.heroDialogue.x, true);
+            assert.equal(trash.x > l.heroDialogue.x + l.heroDialogue.w, true);
             assert.deepEqual(l.donationActionRects.map(r => r.id), instructions.map(item => item.id));
             assert.deepEqual(l.coreActionRects.map(r => r.id), coreActions.map(item => item.id));
         }
     }
+});
+
+test('Wireframe ver3 가장 오른쪽 2번안과 채팅 입력 상태의 원본 좌표를 지킵니다', () => {
+    const l = createBroadcastLayout({ w: 1920, h: 1080, coreActions, instructions });
+    assert.deepEqual(l.topBar, { x: 1637, y: 51, w: 238, h: 115 });
+    assert.deepEqual(l.heroDialogue, { x: 453, y: 964, w: 1013, h: 77 });
+    assert.deepEqual(l.expandedCaption, { x: 453, y: 857, w: 1013, h: 77 });
+    assert.deepEqual(l.normalChatArea, { x: 1250, y: 868, w: 603, h: 69 });
+    assert.deepEqual(l.managedChatArea, { x: 1287, y: 729, w: 603, h: 69 });
+    assert.deepEqual(l.coreActionRects[1], { id: 'delete', x: 1517, y: 968, w: 69, h: 69 });
+    assert.equal(l.composer.y, 963.5);
+    assert.equal(l.composer.w, 581);
+    assert.equal(l.donationAlert.y, 166);
+    assert.ok(Math.abs(l.donationAlert.x - 135.86) < .1);
 });
 
 test('일반 채팅이 밀려도 핵심 채팅의 id와 위치를 유지합니다', () => {

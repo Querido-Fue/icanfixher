@@ -24,6 +24,13 @@ export const AERO_LIVE_SCENE_CONSTANTS = Object.freeze({
         }),
         LIVE_STAGE_BACKGROUND_PATH: '../asset/image/studio/broadcast.webp',
         BROADCAST_ICONS_PATH: '../asset/image/aero_live/broadcast.svg',
+        ON_AIR: Object.freeze({
+            DOT: '../asset/image/aero_live/onair/live-dot.svg',
+            AUDIENCE: '../asset/image/aero_live/onair/audience.svg',
+            BUBBLE: '../asset/image/aero_live/onair/bubble.svg',
+            SEND: '../asset/image/aero_live/onair/send.svg',
+            DELETE: '../asset/image/aero_live/onair/delete.svg'
+        }),
         DONATION_ALERT_GIF_PATH: '../asset/image/1f33813841b4cc1b.gif',
         HERO_FALLBACK_POSE: 'neutral',
         HERO_POSE_PATHS: Object.freeze({
@@ -58,7 +65,6 @@ export const AERO_LIVE_SCENE_CONSTANTS = Object.freeze({
     }),
     UI: Object.freeze({
         PANEL_RADIUS_WH: 1.7,
-        DONATION_ALERT_SECONDS: 5.5,
         STATUS_TOAST_SECONDS: 3.2,
         BODY_FONT_WH: 1.72
     }),

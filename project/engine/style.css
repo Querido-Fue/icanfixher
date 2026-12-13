@@ -5,6 +5,7 @@ body {
     justify-content: center;
     align-items: center;
     height: 100vh;
+    height: 100dvh;
     overflow: hidden;
     background-color: #000000;
 }
@@ -96,7 +97,9 @@ body {
     #loading-screen, .loading-progress-bar { transition: none; }
 }
 
+/* 캔버스의 고해상도 버퍼가 모바일의 레이아웃 뷰포트를 넓히지 않게 합니다. */
 html {
+    overflow: hidden;
     cursor: none;
 }
 

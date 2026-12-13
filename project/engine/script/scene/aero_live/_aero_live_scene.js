@@ -247,9 +247,12 @@ export class AeroLiveScene extends BaseScene {
         this.#syncViewport();
         this.composer = new AeroLiveDomComposer({
             onSubmit: (message) => this.#submitPlayerMessage(message),
-            onEscape: () => {
-                if (this.earlyEndModalOpen) this.#closeEarlyEndModal();
-                else this.#openEarlyEndModal();
+            onEscape: () => this.keyLatch.set('Escape', true),
+            onOpen: () => {
+                this.selectedCoreChatId = null;
+                this.controls?.closePanel();
+                this.chatFeed?.toggle(false);
+                this.#syncButtonStates();
             }
         });
         this.nicknameComposer = new AeroLiveNicknameComposer({
@@ -283,6 +286,13 @@ export class AeroLiveScene extends BaseScene {
                     if (event.target === this.guide?.skip) this.#skipTutorial();
                     else this.#advanceTutorial();
                 }
+                return;
+            }
+            if (event.key === 'Enter' && !event.repeat && this.mode === MODE_LIVE
+                && !this.earlyEndModalOpen && !this.tutorial?.isActive()
+                && (event.target === document.body || event.target?.tagName === 'CANVAS')) {
+                event.preventDefault();
+                this.composer?.open();
                 return;
             }
             if (event.code === 'Escape') {
@@ -636,7 +646,7 @@ export class AeroLiveScene extends BaseScene {
             return;
         }
 
-        const selecting = this.selectedCoreChatId || this.tutorial?.isActive?.();
+        const selecting = this.composer?.expanded === true;
         this.layout.chatArea = selecting ? this.layout.managedChatArea : this.layout.normalChatArea;
         const id = this.#getActiveCoreChatId();
         const signature = id ? id + (selecting ? ':open' : ':closed') : '';
@@ -723,7 +733,8 @@ export class AeroLiveScene extends BaseScene {
         for (const button of this.coreButtons) {
             const isKickUnavailable = button.aeroData?.id === 'kick'
                 && finiteNumber(this.snapshot?.resources?.kicksRemaining, 0) <= 0;
-            this.#setButtonState(button, coreSelected, interactionLocked || isKickUnavailable);
+            const quickDelete = button.aeroData.id === 'delete' && live && !!activeCoreChatId;
+            this.#setButtonState(button, coreSelected || quickDelete, interactionLocked || isKickUnavailable);
         }
         for (const button of this.coreRowButtons) {
             const rowCoreChatId = safeText(button.aeroData?.coreChatId, 80);
@@ -785,19 +796,23 @@ export class AeroLiveScene extends BaseScene {
      * @private
      */
     #syncComposerDom() {
-        this.controls?.sync(this);
+        const help = this.tutorial?.getPresentation?.(this.layout);
+        this.controls?.sync(this, help);
         this.report?.sync(this.mode === MODE_RESULTS ? this.snapshot : null, this.echoMemories, this.playerName);
         this.chatFeed?.sync(this);
-        this.guide?.sync(this.tutorial?.getPresentation?.(this.layout), this.layout);
+        this.guide?.sync(help, this.layout);
         if (this.composer && this.layout?.composer) {
             const visible = this.mode === MODE_LIVE
                 && this.snapshot?.status === 'live'
                 && !this.earlyEndModalOpen
                 && this.tutorial?.isActive?.() !== true;
             const messagesRemaining = finiteNumber(this.snapshot?.resources?.playerMessagesRemaining, 0);
+            const demo = help?.active && (help.target === 'chat-send' || help.target === 'free-chat-count');
             this.composer.sync({
                 rect: this.layout.composer,
-                visible,
+                launcher: this.layout.launcher,
+                preview: demo ? help.target : '',
+                visible: visible || demo,
                 disabled: !visible || this.inputClassificationPending || messagesRemaining <= 0,
                 pending: this.inputClassificationPending,
                 messagesRemaining,
@@ -898,6 +913,13 @@ export class AeroLiveScene extends BaseScene {
         if (this.mode === MODE_TOPIC_SELECT) return this.#renamePlayer();
         if (this.mode === MODE_NICKNAME) return this.#backToStudio();
         if (this.mode !== MODE_LIVE) return;
+        if (this.chatFeed?.open) return this.chatFeed.toggle(false);
+        if (this.controls?.closePanel()) return;
+        if (this.composer?.expanded && !this.earlyEndModalOpen) return this.composer.close();
+        if (this.selectedCoreChatId && !this.earlyEndModalOpen) {
+            this.selectedCoreChatId = null;
+            return;
+        }
         if (this.earlyEndModalOpen) {
             this.#closeEarlyEndModal();
         } else {
@@ -945,6 +967,8 @@ export class AeroLiveScene extends BaseScene {
             } else {
                 this.#replaceRuntime(initialMetrics);
             }
+            this.startViewers = initialMetrics?.viewers;
+            this.composer?.clear();
             this.snapshot = this.runtime.startBroadcast(safeTopicId);
             this.mode = MODE_LIVE;
             this.#setLiveViewport(true);
@@ -1104,6 +1128,9 @@ export class AeroLiveScene extends BaseScene {
             this.#syncButtonStates();
             return;
         }
+        this.composer?.close();
+        this.chatFeed?.toggle(false);
+        this.controls?.closePanel();
         this.selectedCoreChatId = this.selectedCoreChatId === safeCoreChatId
             ? null
             : safeCoreChatId;
@@ -1119,7 +1146,8 @@ export class AeroLiveScene extends BaseScene {
         if (this.mode !== MODE_LIVE || this.earlyEndModalOpen || this.inputClassificationPending) {
             return;
         }
-        if (!this.selectedCoreChatId || this.selectedCoreChatId !== this.#getActiveCoreChatId()) {
+        const current = this.#getActiveCoreChatId();
+        if (!current || (action !== 'delete' && this.selectedCoreChatId !== current)) {
             this.#showToast('처리할 핵심 채팅을 먼저 선택해 주세요.');
             return;
         }

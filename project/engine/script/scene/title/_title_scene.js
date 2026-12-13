@@ -121,8 +121,8 @@ export class TitleScene extends BaseScene {
             heading.textContent = '플레이 가이드';
             body.innerHTML = `<dl>
                 <dt>방송 준비</dt><dd>닉네임을 입력하고 아쿠아가 방송할 주제를 고르세요.</dd>
-                <dt>채팅 관리</dt><dd>방송마다 세 번 채팅을 보낼 수 있어요. 핵심 채팅을 선택하면 메시지를 지우거나 시청자를 강퇴할 수 있어요.</dd>
-                <dt>후원 대응</dt><dd>후원 메시지와 아쿠아의 상태를 살피며 방송을 이어가세요.</dd>
+                <dt>채팅 관리</dt><dd>종이비행기로 방송마다 세 번 채팅을 보내세요. 빨간 채팅은 자막 옆 휴지통으로 삭제하거나 글을 눌러 강퇴·무시할 수 있어요.</dd>
+                <dt>후원 대응</dt><dd>시청자의 후원에 어울리는 반응을 고르세요. 오른쪽 위 LIVE를 누르면 아쿠아의 상태를 볼 수 있어요.</dd>
             </dl>`;
         } else if (id === 'door') {
             heading.textContent = '방송실을 나갈까요?';

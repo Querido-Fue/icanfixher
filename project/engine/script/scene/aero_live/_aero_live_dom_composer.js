@@ -8,12 +8,14 @@ const AERO_CONSTANTS = getData('AERO_LIVE_SCENE_CONSTANTS');
  */
 export class AeroLiveDomComposer {
     /**
-     * @param {{onSubmit?:(message:string)=>void,onEscape?:()=>void}} [options={}] - 입력 동작 콜백입니다.
+     * @param {{onSubmit?:(message:string)=>void,onEscape?:()=>void,onOpen?:()=>void}} [options={}] - 입력 동작 콜백입니다.
      */
     constructor(options = {}) {
+        this.onOpen = options.onOpen;
         this.onSubmit = typeof options.onSubmit === 'function' ? options.onSubmit : () => {};
         this.onEscape = typeof options.onEscape === 'function' ? options.onEscape : () => {};
         this.destroyed = false;
+        this.expanded = false;
         this.compositionActive = false;
         this.compositionSubmitSuppressed = false;
         this.compositionSuppressionGeneration = 0;
@@ -37,59 +39,96 @@ export class AeroLiveDomComposer {
     clear() {
         if (this.input) {
             this.input.value = '';
+            this.#markDraft();
         }
+        this.close();
     }
 
-    /**
-     * DOM form을 현재 Canvas 사각형과 입력 상태에 맞춥니다.
-     * @param {{rect:{x:number,y:number,w:number,h:number},visible:boolean,disabled:boolean,pending:boolean,messagesRemaining:number,playerName?:string}} state - 표시 상태입니다.
-     */
+    /** 화면을 가리지 않는 작은 전송 버튼과 실제 입력칸을 전환합니다. */
+    open() {
+        if (this.destroyed || !this.visible || this.disabled || this.expanded) return;
+        this.expanded = true;
+        this.#showField();
+        this.input.focus({ preventScroll: true });
+        this.#fitKeyboard();
+        this.onOpen?.();
+    }
+
+    close() {
+        if (!this.expanded) return;
+        const restore = this.form.contains(document.activeElement);
+        this.expanded = false;
+        this.#showField();
+        this.#fitKeyboard();
+        if (restore && this.visible && !this.disabled) this.launcher.focus({ preventScroll: true });
+    }
+
+    #showField() {
+        this.field.hidden = !this.expanded && this.preview !== 'chat-send';
+        this.launcher.setAttribute('aria-expanded', String(this.expanded));
+        this.launcher.setAttribute('aria-label', this.expanded ? '채팅 입력 접기' : '채팅 입력 열기');
+        this.form.classList.toggle('is-open', this.expanded);
+        this.lastSyncSignature = '';
+    }
+
+    #markDraft() {
+        this.launcher.classList.toggle('has-draft', !!this.getValue());
+    }
+
+    #fitKeyboard() {
+        if (!this.form) return;
+        const viewport = globalThis.visualViewport;
+        const overlap = this.expanded && viewport
+            ? Math.max(0, this.fieldBottom + 12 - viewport.height - viewport.offsetTop) : 0;
+        this.form.style.setProperty('--lift', -overlap + 'px');
+    }
+
+    /** 입력창은 실시간 캔버스와 같은 좌표에서 열고, 모바일 키보드의 실제 높이를 반영합니다. */
     sync(state) {
-        if (this.destroyed || !this.form || !state?.rect) {
-            return;
+        if (this.destroyed || !this.form || !state?.rect) return;
+        const ratio = Math.max(.0001, getScaleRatio());
+        const offset = this.host?.id === 'overlaylayerhost' ? { x: 0, y: 0 } : getCanvasOffset();
+        const { rect, launcher } = state;
+        const signature = [
+            state.visible, state.disabled, state.pending, state.messagesRemaining, state.playerName, state.preview,
+            rect.x, rect.y, rect.w, rect.h, launcher.x, launcher.y, launcher.w, ratio, offset.x, offset.y
+        ].join('|');
+        if (signature === this.lastSyncSignature) return;
+        if (this.preview !== state.preview) {
+            this.preview = state.preview;
+            this.form.inert = !!state.preview;
+            this.form.dataset.preview = state.preview;
+            this.#showField();
         }
-
-        const rect = state.rect;
-        const scaleRatio = Math.max(0.0001, getScaleRatio());
-        const canvasOffset = getCanvasOffset();
-        const insideOverlayHost = this.host?.id === 'overlaylayerhost';
-        const hostOffsetX = insideOverlayHost ? 0 : canvasOffset.x;
-        const hostOffsetY = insideOverlayHost ? 0 : canvasOffset.y;
-        const syncSignature = JSON.stringify([
-            state.visible === true,
-            state.disabled === true,
-            state.pending === true,
-            Number(state.messagesRemaining),
-            String(state.playerName || ''),
-            rect.x,
-            rect.y,
-            rect.w,
-            rect.h,
-            scaleRatio,
-            hostOffsetX,
-            hostOffsetY
-        ]);
-        if (syncSignature === this.lastSyncSignature) {
-            return;
-        }
-        this.lastSyncSignature = syncSignature;
-
-        Object.assign(this.form.style, {
-            display: state.visible ? 'grid' : 'none',
-            left: `${hostOffsetX + rect.x / scaleRatio}px`,
-            top: `${hostOffsetY + rect.y / scaleRatio}px`,
-            width: `${rect.w / scaleRatio}px`,
-            height: `${rect.h / scaleRatio}px`
+        this.lastSyncSignature = signature;
+        this.visible = state.visible;
+        this.disabled = state.disabled;
+        const place = (node, box) => Object.assign(node.style, {
+            left: offset.x + box.x / ratio + 'px', top: offset.y + box.y / ratio + 'px',
+            width: box.w / ratio + 'px', height: box.h / ratio + 'px'
         });
+        place(this.field, rect);
+        place(this.launcher, launcher);
+        this.fieldBottom = offset.y + (rect.y + rect.h) / ratio;
+        this.form.style.setProperty('--field-height', rect.h / ratio + 'px');
+        this.form.hidden = !state.visible;
+        this.input.disabled = this.sendButton.disabled = state.disabled;
         const spent = state.messagesRemaining <= 0;
-        this.input.disabled = state.disabled;
-        this.sendButton.disabled = state.disabled;
-        this.maskLabel.textContent = String(state.playerName || '플레이어');
-        this.maskLabel.title = this.maskLabel.textContent;
+        this.launcher.disabled = spent || state.pending;
         this.form.setAttribute('aria-busy', String(state.pending));
-        this.sendButton.textContent = state.pending ? '전송 중' : AERO_CONSTANTS.INPUT.SEND_LABEL;
-        this.input.placeholder = spent ? '이번 방송의 채팅을 모두 썼어요' : '채팅을 입력하세요';
-        this.input.setAttribute('aria-description', spent ? '남은 채팅이 없습니다' : `남은 채팅 ${state.messagesRemaining}회`);
+        const left = spent ? '남은 채팅이 없습니다' : '남은 채팅 ' + state.messagesRemaining + '회';
+        this.launcher.title = spent ? left : (this.expanded ? '채팅 접기' : '채팅 열기 (Enter)') + ' · ' + left;
+        this.launcher.setAttribute('aria-description', left);
+        const narrow = rect.w / ratio < 300;
+        this.input.placeholder = state.pending ? (narrow ? '전송 중' : '보낸 채팅을 확인하고 있어요')
+            : (narrow ? '채팅 입력' : '채팅을 입력하세요');
+        this.input.setAttribute('aria-description', state.playerName + ' · ' + left);
+        this.count.textContent = state.messagesRemaining + ' / 3';
+        for (let i = 0; i < this.beads.length; i++) {
+            this.beads[i].classList.toggle('left', i < state.messagesRemaining);
+        }
+        if (spent) this.close();
+        this.#fitKeyboard();
     }
 
     /**
@@ -100,12 +139,15 @@ export class AeroLiveDomComposer {
             return;
         }
         this.destroyed = true;
+        globalThis.visualViewport?.removeEventListener('resize', this.fitKeyboard);
+        globalThis.visualViewport?.removeEventListener('scroll', this.fitKeyboard);
+        this.fitKeyboard = this.onOpen = null;
         if (this.form?.parentNode) {
             this.form.parentNode.removeChild(this.form);
         }
         this.form = null;
         this.host = null;
-        this.maskLabel = null;
+        this.launcher = this.field = this.count = this.beads = null;
         this.input = null;
         this.sendButton = null;
         this.compositionActive = false;
@@ -165,10 +207,24 @@ export class AeroLiveDomComposer {
         this.form = document.createElement('form');
         this.form.className = 'aero-live-composer';
         this.form.setAttribute('aria-label', 'I Can Fix Her! 자유 채팅 입력');
-        this.form.style.display = 'none';
-        this.maskLabel = document.createElement('span');
-        this.maskLabel.textContent = '플레이어';
-        this.maskLabel.className = 'aero-live-speaker';
+        this.form.hidden = true;
+        this.launcher = document.createElement('button');
+        this.launcher.type = 'button';
+        this.launcher.className = 'aero-compose-open';
+        this.launcher.setAttribute('aria-keyshortcuts', 'Enter');
+        this.launcher.setAttribute('aria-controls', 'aero-compose-field');
+        this.launcher.addEventListener('click', () => this.expanded ? this.close() : this.open());
+        const dots = document.createElement('span');
+        dots.className = 'compose-beads';
+        dots.setAttribute('aria-hidden', 'true');
+        this.beads = [0,1,2].map(() => dots.appendChild(document.createElement('i')));
+        this.launcher.append(dots);
+        this.field = document.createElement('div');
+        this.field.className = 'aero-compose-field';
+        this.field.id = 'aero-compose-field';
+        this.count = document.createElement('span');
+        this.count.className = 'compose-count';
+        this.count.setAttribute('aria-hidden', 'true');
 
         this.input = document.createElement('input');
         this.input.type = 'text';
@@ -181,9 +237,16 @@ export class AeroLiveDomComposer {
 
         this.sendButton = document.createElement('button');
         this.sendButton.type = 'submit';
-        this.sendButton.textContent = AERO_CONSTANTS.INPUT.SEND_LABEL;
+        this.sendButton.className = 'aero-compose-send';
+        this.sendButton.title = AERO_CONSTANTS.INPUT.SEND_LABEL;
         this.sendButton.setAttribute('aria-label', '자유 채팅 전송');
-        this.form.append(this.maskLabel, this.input, this.sendButton);
+        this.field.append(this.count, this.input, this.sendButton);
+        this.form.append(this.launcher, this.field);
+        this.input.addEventListener('input', () => this.#markDraft());
+        this.fitKeyboard = () => this.#fitKeyboard();
+        globalThis.visualViewport?.addEventListener('resize', this.fitKeyboard);
+        globalThis.visualViewport?.addEventListener('scroll', this.fitKeyboard);
+        this.#showField();
         for (const eventName of ['mousedown', 'click']) {
             this.form.addEventListener(eventName, (event) => {
                 event.stopPropagation();
@@ -225,7 +288,7 @@ export class AeroLiveDomComposer {
                 this.compositionSubmitSuppressed = false;
                 event.preventDefault();
                 event.stopPropagation();
-                if (!event.shiftKey) {
+                if (!event.shiftKey && !event.repeat) {
                     this.onSubmit(this.getValue());
                 }
                 return;
@@ -237,6 +300,7 @@ export class AeroLiveDomComposer {
                 }
                 event.preventDefault();
                 event.stopPropagation();
+                this.close();
                 this.onEscape();
             }
         });

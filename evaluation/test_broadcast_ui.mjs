@@ -86,6 +86,7 @@ await withGame(async ({ page, frames, shot, requests }) => {
     await openAndContinue();
 
     const chat = page.locator('.aero-live-composer input');
+    await action('채팅 입력 열기').click();
     await chat.fill('맑은유리 오늘도 방송 잘 보고 있어요');
     await chat.press('Enter');
     const paused = await read();

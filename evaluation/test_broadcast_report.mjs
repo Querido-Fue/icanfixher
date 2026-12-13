@@ -62,6 +62,7 @@ await withGame(async ({ page, frames, shot, requests }) => {
     await topic.click();
     await frames(8);
     for (const message of ['시작부터 재밌다 ㅋㅋ 천천히 해 봐요!', '아직 초반이에요. ' + '긴글'.repeat(50), '<b>다음 방송</b>도 기대돼요!']) {
+        await button('채팅 입력 열기').click();
         await input.fill(message);
         await input.press('Enter');
         await frames(6);

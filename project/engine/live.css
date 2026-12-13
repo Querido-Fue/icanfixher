@@ -1,112 +1,28 @@
-.aero-live-composer, .aero-live-controls {
+/* Wireframe ver3. 모든 화면 좌표는 방송 레이아웃과 같은 비율로 변환합니다. */
+.aero-live-controls, .aero-live-composer, .aero-comments, .aero-feed {
     position: absolute;
-    z-index: 2;
     box-sizing: border-box;
-    font-family: 'Pretendard Variable', 'Malgun Gothic', sans-serif;
+    font: 500 16px/1.35 'Pretendard Variable', 'Malgun Gothic', sans-serif;
     color-scheme: light;
-}
-.aero-live-composer {
-    display: none;
-    container-type: size;
-    grid-template-columns: minmax(0, 1fr) 17%;
-    gap: 1.75%;
-    align-items: stretch;
-    pointer-events: auto;
-}
-.aero-live-composer .aero-live-speaker {
-    z-index: 1;
-    align-self: center;
-    justify-self: start;
-    display: block;
-    box-sizing: border-box;
-    max-width: 23%;
-    margin-left: 1.8%;
-    padding: .27em .64em;
-    grid-area: 1 / 1;
-    border-radius: 1.1em;
-    text-align: center;
-    background: linear-gradient(#ebfaff, #c9edf9);
-    box-shadow: inset 0 0 0 1px #7ab8d6;
-    color: #065989;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    font-size: 31.5cqh;
-    font-weight: 685;
+    color: #102935;
+    text-align: left;
     pointer-events: none;
+    -webkit-user-select: none;
+    user-select: none;
 }
-.aero-live-composer input, .aero-live-composer button {
-    box-sizing: border-box;
-    min-height: 0;
-    width: 100%;
-    min-width: 0;
-    border-radius: 18cqh;
-    font: 550 35cqh/1.2 'Pretendard Variable', sans-serif;
-    appearance: none;
-    -webkit-tap-highlight-color: transparent;
-}
-.aero-live-composer input {
-    grid-area: 1 / 1;
-    padding: 0 3% 0 26%;
-    border: 1px solid #719eb5;
-    color: #113a54;
-    background: linear-gradient(#f4faff, #ffffff);
-    box-shadow: inset 0 2px 3px #16456732, 0 1px #fff;
-    outline: none;
-    cursor: text;
-}
-.aero-live-composer input::placeholder { color: #527589; opacity: 1; }
-.aero-live-composer input:focus {
-    border-color: #0467a1;
-    box-shadow: inset 0 1px 2px #275c7547, 0 0 0 2px #44c6fc8f, 0 0 9px #12bdf570;
-}
-.aero-live-composer button {
-    grid-area: 1 / 2;
-    border: 1px solid #005a89;
-    color: white;
-    background: radial-gradient(ellipse 60% 66% at 50% 100%, #20d8eaa6, transparent),
-        linear-gradient(#55cce7, #1186bb 46%, #00649d 50%, #0089bb);
-    text-shadow: 0 1px 1px #03324f;
-    font-weight: 720;
+.aero-live-controls, .aero-live-composer, .aero-comments { inset: 0; }
+.aero-live-controls { z-index: 3; --d: 1px; }
+.aero-live-composer { z-index: 3; }
+.aero-live-composer.is-open { z-index: 5; }
+.aero-live-controls *, .aero-live-composer *, .aero-feed * { box-sizing: border-box; }
+:is(.aero-live-controls, .aero-live-composer, .aero-feed) [hidden],
+:is(.aero-live-controls, .aero-live-composer, .aero-comments, .aero-feed)[hidden] { display: none !important; }
+:is(.aero-live-controls, .aero-live-composer, .aero-feed) button {
     padding: 0;
-    cursor: inherit;
-    touch-action: manipulation;
-    box-shadow: inset 0 1px 2px #ffffffe0, inset 0 -1px #a6fbff7a, 0 2px 2px #02487044;
-}
-.aero-live-composer button:hover:not(:disabled) { filter: brightness(1.13); }
-.aero-live-composer button:active:not(:disabled) { box-shadow: inset 0 3px 8px #073662ba; }
-.aero-live-composer input:disabled {
-    background: #eaf4f8;
-    color: #355467;
-    cursor: inherit;
-}
-.aero-live-composer button:disabled {
-    background: linear-gradient(#eaf6fb, #bfd5df);
-    color: #416581;
-    text-shadow: none;
-    box-shadow: inset 0 1px #fff;
-    border-color: #8eaabd;
-}
-.aero-live-composer[aria-busy=true] button {
-    background: linear-gradient(#e8fbff, #b1f5fb);
-    color: #064563;
-    font-size: 32cqh;
-    border-color: #1791a3;
-}
-.aero-live-controls { inset: 0; pointer-events: none; }
-.aero-live-controls > span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-}
-.aero-live-controls button {
-    box-sizing: border-box;
-    position: absolute;
-    padding: 0;
-    border: none;
-    border-radius: min(1vw, 1.54vh);
+    margin: 0;
+    border: 0;
+    color: inherit;
+    font: inherit;
     background: transparent;
     cursor: inherit;
     pointer-events: auto;
@@ -114,49 +30,639 @@
     appearance: none;
     -webkit-tap-highlight-color: transparent;
 }
-.aero-live-controls button:active { background: #00498632; }
-.aero-live-controls button:focus-visible, .aero-live-composer button:focus-visible {
-    outline: 2px solid #052f5e;
+:is(.aero-live-controls, .aero-live-composer, .aero-feed) button:focus-visible,
+.onair-subtitle .long:focus-visible {
+    outline: 2px solid #074c7b;
     outline-offset: 2px;
-    box-shadow: 0 0 0 2px #fff;
+    box-shadow: 0 0 0 3px #fff;
 }
+.aero-live-controls button { position: absolute; }
+.aero-live-controls > [role=status] {
+    position: absolute; width: 1px; height: 1px;
+    clip-path: inset(50%); overflow: hidden;
+}
+.aero-live-controls button:disabled { opacity: .65; }
+.aero-live-controls [data-action=cancel], .aero-live-controls [data-action=confirm] {
+    border-radius: calc(16 * var(--d));
+}
+.aero-live-controls[data-preview]:not([data-preview=""]) :is(.onair-status,.onair-history,[data-action=end]) {
+    visibility: hidden;
+}
+.aero-live-controls[data-preview]:not([data-preview=""]) button { opacity: 1; pointer-events: none; }
+.aero-live-controls[data-preview="free-chat-count"] .onair-status { visibility: visible; }
+.aero-live-controls[data-preview="producer"] .onair-subtitle { visibility: hidden; }
 
-/* 영상 위의 실시간 채팅. 불필요한 흰 패널 없이 실제 문장 길이만큼만 유리를 그립니다. */
-.aero-feed {
+/* 상단에는 방송 여부, 시간, 진행 막대와 시청자 변화만 남깁니다. */
+.onair-status { font-variant-numeric: tabular-nums; border-radius: calc(10 * var(--d)); }
+.onair-pill {
     position: absolute;
-    z-index: 2;
-    pointer-events: auto;
-    font: 550 16px/1.4 'Pretendard Variable', 'Malgun Gothic', sans-serif;
-    text-align: left;
-    letter-spacing: -.013em;
-    -webkit-user-select: none;
-    user-select: none;
+    inset: 0 0 auto;
+    height: 46.9565%;
+    display: flex;
+    align-items: center;
+    background: linear-gradient(#ffc1c1, #ff9a9a 46%, #ff878e 52%, #ffaaaa);
+    border-radius: calc(10 * var(--d));
+    box-shadow: inset 0 1px 1px #fff9, 0 1px 5px #192b3b3d;
+    font-size: max(13px, 24 * var(--d));
+    line-height: 1.4167;
+    color: #fff;
 }
-.aero-feed.obscured { opacity: .33; pointer-events: none; }
-.aero-scroll {
+.onair-label {
+    position: absolute;
+    left: 9.875%;
+    width: 30.252%;
+    text-align: right;
+    font-weight: 640;
+    text-shadow: 0 1px 2px #9109329c;
+}
+.onair-label::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: calc(10 * var(--d));
+    height: calc(10 * var(--d));
+    transform: translateY(-50%);
+    border-radius: 50%;
+    box-shadow: 0 0 5px #ffffffb0;
+    background: center / contain no-repeat url('../asset/image/aero_live/onair/live-dot.svg');
+}
+.onair-clock {
+    position: absolute;
+    right: 5.25%;
+    width: 46.2185%;
+    height: 74.074%;
+    display: grid;
+    place-items: center;
+    font-weight: 375;
+    background: #fff;
+    color: #101d22;
+    border-radius: calc(10 * var(--d));
+    box-shadow: inset 0 1px 2px #97234720;
+}
+.onair-progress {
+    position: absolute;
+    left: 0;
+    top: 55.65%;
     width: 100%;
+    height: 6.286%;
+    background: linear-gradient(90deg, #e0eeff 69.86%, white 69.86%);
+    border-radius: 100px;
+    overflow: hidden;
+    box-shadow: 0 0 2px #0006;
+}
+.onair-progress i {
+    display: block;
     height: 100%;
-    overscroll-behavior: contain;
-    touch-action: pan-y;
-    overflow-x: hidden;
+    background: linear-gradient(#ffd3d3,#ff9ca2);
+    transition: width .42s ease;
+}
+.onair-audience {
+    position: absolute;
+    right: 0;
+    top: 70.435%;
+    height: 29.565%;
+    padding-right: .48em;
+    display: flex;
+    align-items: center;
+    gap: calc(7 * var(--d));
+    font-size: max(12px, 16 * var(--d));
+    line-height: 1;
+    font-weight: 595;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 1px 2px white;
+    color: #081c28;
+}
+.onair-audience::before {
+    content: '';
+    width: calc(24 * var(--d));
+    height: calc(24 * var(--d));
+    background: center / contain no-repeat url('../asset/image/aero_live/onair/audience.svg');
+}
+.onair-audience::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0 0 0 -.55em;
+    border-radius: 1.4em;
+    background: #f4fcffbf;
+    box-shadow: inset 0 1px 1px #fff9, 0 1px 3px #20384728;
+    backdrop-filter: blur(8px);
+}
+.onair-status:is(:hover,:focus-visible) .onair-pill { box-shadow: 0 0 0 1.5px white, 0 0 14px #ff8c9b9e; }
+.onair-status:active .onair-pill { filter: brightness(.95); }
+.onair-metrics {
+    position: absolute;
+    display: grid;
+    grid-template-rows: auto minmax(0,1fr) auto;
+    padding: calc(20 * var(--d)) calc(26 * var(--d));
+    box-shadow: inset 0 2px 3px #fff, 0 4px 20px #071d3f55;
+    border: 1px solid #fff;
+    border-radius: calc(21 * var(--d));
+    background: linear-gradient(157deg,#fcffffed,#c4eaf8e3 58%,#abebefeb);
+    color: #123452;
+    font-size: max(12px, 21 * var(--d));
+    backdrop-filter: blur(18px);
+    font-variant-numeric: tabular-nums;
+    pointer-events: auto;
+    z-index: 6;
+}
+.onair-metrics :is(header,footer) { display: flex; justify-content: space-between; align-items: center; }
+.onair-metrics header { font-size: 1.08em; }
+.onair-metrics footer { font-weight: 575; font-size: .94em; }
+.onair-metrics.small { padding-block: .41em; font-size: max(11px, 19 * var(--d)); }
+.onair-metrics.small dl { margin-block: .16em .26em; gap: .2em 1em; }
+.onair-metrics dl {
+    margin: .32em 0 .76em;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: .44em 1.45em;
+}
+.onair-meter {
+    display: flex;
+    align-items: center;
+    position: relative;
+    font-weight: 620;
+    padding-bottom: .36em;
+}
+.onair-meter dd { margin: 0 0 0 auto; font-weight: 745; }
+.onair-meter::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: .39em;
+    background: linear-gradient(90deg, var(--tint) var(--value), #a9cadc var(--value));
+    border-radius: 1em;
+    box-shadow: inset 0 1px 2px #11345945, 0 1px 1px #fffd;
+}
+.meter-stress { --tint: #f45676; }
+.meter-affection { --tint: #79c634; }
+.meter-opinion { --tint: #219af3; }
+.meter-engagement { --tint: #00c3ae; }
+
+/* 작은 도구는 클릭 영역과 모양을 일치시키고 카메라의 공간을 남깁니다. */
+.aero-live-controls :is(.onair-history,.aero-expand,[data-action=end]) {
+    --ink: #10354d;
+    background: linear-gradient(#ffffffec, #ecfbffd9 47%, #c9e3edcf 51%, #ffffffdb);
+    box-shadow: 0 1px 4px #07283d48, inset 0 0 0 1px #ffffffcf;
+    border-radius: 50%;
+    color: var(--ink);
+}
+.aero-live-controls :is(.onair-history,.aero-expand,[data-action=end]):hover {
+    filter: brightness(1.12);
+    box-shadow: 0 0 0 1px #fff, 0 2px 7px #0a2a4985;
+}
+.aero-live-controls :is(.onair-history,.aero-expand,[data-action=end]):active { transform: translateY(1px); }
+.onair-history::before {
+    content: '';
+    position: absolute;
+    inset: 27% 22% 32% 22%;
+    box-sizing: border-box;
+    border-radius: 30%;
+    border: max(1.7px, 2.5 * var(--d)) solid;
+    background: radial-gradient(circle, currentColor 18%, transparent 21%) center / 33% 100%;
+}
+.onair-history::after {
+    content: '';
+    position: absolute;
+    width: 20%; height: 18%;
+    left: 31%; top: 64%;
+    clip-path: polygon(0 0,100% 0,0 100%);
+    background: currentColor;
+}
+.onair-history[aria-expanded=true] { --ink: #0874a8; }
+.aero-expand::before {
+    content: '';
+    position: absolute;
+    inset: 27%;
+    border: max(1.75px, 2.6 * var(--d)) solid;
+    border-radius: 16%;
+    clip-path: polygon(0 0,38% 0,38% 38%,62% 38%,62% 0,100% 0,100% 38%,62% 38%,62% 62%,100% 62%,100% 100%,62% 100%,62% 62%,38% 62%,38% 100%,0 100%,0 62%,38% 62%,38% 38%,0 38%);
+}
+.aero-expand[aria-pressed=true]::before { inset: 32%; box-shadow: 0 0 0 3px; }
+.aero-live-controls [data-action=end]::before {
+    content: '';
+    position: absolute;
+    inset: 30%;
+    border-radius: 21%;
+    background: linear-gradient(#ff979b,#ef425c 54%,#d22c46);
+    box-shadow: inset 0 0 0 1px #a71c383b, 0 1px 1px #fff;
+}
+.aero-live-controls [data-action=end]:hover::before { background: #db0d2e; }
+
+.onair-subtitle {
+    position: absolute;
+    display: grid;
+    align-items: center;
+    padding: calc(3 * var(--d)) calc(20 * var(--d));
+    font-size: max(14px, 24 * var(--d));
+    border: 1px solid #ffffffa8;
+    border-radius: calc(10 * var(--d));
+    background: linear-gradient(177deg, #f7ffffe0, #dbedf1ca 53%, #cae3e9d9);
+    box-shadow: inset 0 1px 1px #fff, inset 0 -2px 4px #1c5b7e30, 0 2px 7px #041f384f;
+    backdrop-filter: blur(12px) saturate(117%);
+    color: #0a2435;
+    text-shadow: 0 1px 1px #fffa;
+}
+.onair-subtitle p {
+    margin: 0;
+    max-height: min(22dvh, 7.1em);
+    line-height: 1.395;
+    letter-spacing: -.01em;
+    word-break: keep-all;
+    text-wrap: pretty;
+    overflow-wrap: anywhere;
     overflow-y: auto;
     scrollbar-width: thin;
-    scrollbar-color: transparent transparent;
-    -webkit-mask-image: linear-gradient(transparent, #000 13%);
-    mask-image: linear-gradient(transparent, #000 13%);
+    scrollbar-color: #0c6c94 #c0e1ec;
+    text-align: center;
+    font-weight: 485;
 }
-.aero-scroll:hover, .aero-scroll:focus-visible {
-    scrollbar-color: #ffffffb8 #0c385647;
-    mask-image: linear-gradient(transparent, #000 5%);
+.onair-subtitle p.long { pointer-events: auto; touch-action: pan-y; }
+.onair-notice {
+    position: absolute;
+    z-index: 4;
+    top: 8%;
+    left: 50%;
+    transform: translate(-50%,-50%);
+    max-width: 48%;
+    padding: .59em 1.2em;
+    font-size: max(14px, 21 * var(--d));
+    font-weight: 600;
+    border: 1px solid #c5f4ff90;
+    border-radius: 1.5em;
+    color: white;
+    text-align: center;
+    word-break: keep-all;
+    background: #0b354de8;
+    box-shadow: inset 0 1px 5px #ffffff4d, 0 2px 12px #02203555;
 }
-.aero-scroll:focus-visible {
-    outline: 2px solid #a5f9ff;
-    outline-offset: -2px;
-    border-radius: .65em;
+.portrait .onair-notice {
+    top: calc(91 * var(--d));
+    left: calc(18 * var(--d));
+    transform: none;
+    width: max-content;
+    max-width: calc(100% - 181 * var(--d));
+    font-size: clamp(11px, 18 * var(--d), 16px);
+    padding: .32em .64em;
+    line-height: 1.2;
 }
+
+/* 종이비행기와 구슬. 실제 글을 쓰는 동안만 편집창이 펼쳐집니다. */
+.aero-live-composer {
+    --lift: 0px;
+    --field-height: 38px;
+    font-size: max(14px, var(--field-height) * .43636);
+}
+.aero-live-composer .aero-compose-open,
+.aero-live-composer .aero-compose-field {
+    position: absolute;
+    pointer-events: auto;
+    transform: translateY(var(--lift));
+}
+.aero-live-composer .aero-compose-open { container-type: size; border-radius: 50%; }
+.aero-compose-open::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto auto 50%;
+    width: 79.71%;
+    height: 79.71%;
+    transform: translateX(-50%);
+    border-radius: 50%;
+    background: center / contain no-repeat url('../asset/image/aero_live/onair/bubble.svg');
+    box-shadow: inset 0 -2px 3px #78a6ba7a, 0 1px 6px #00193160;
+}
+.aero-compose-open::after, .aero-compose-send::after {
+    content: '';
+    position: absolute;
+    inset: 39.85% auto auto 50%;
+    transform: translate(-50%,-50%);
+    width: 34.78%;
+    height: 34.78%;
+    background: center / contain no-repeat url('../asset/image/aero_live/onair/send.svg');
+}
+.aero-live-composer.is-open .aero-compose-open::after {
+    inset: 39.85% auto auto 50%;
+    width: 23%; height: 23%;
+    background: transparent;
+    border: 0 solid #12354a;
+    border-width: 0 max(1.7px, 4cqh) max(1.7px, 4cqh) 0;
+    transform: translate(-50%,-72%) rotate(45deg);
+}
+.aero-compose-open:disabled { opacity: .62; }
+.aero-live-composer .aero-compose-open:enabled:hover::before {
+    box-shadow: 0 0 0 2px #64ccea, 0 2px 12px #04233488;
+}
+.aero-compose-open.has-draft:not([aria-expanded=true])::before { box-shadow: 0 0 0 2px #089dce, 0 0 8px #8ff5ff; }
+.compose-beads {
+    position: absolute;
+    left: 13%;
+    bottom: 0;
+    width: 74%;
+    height: 16%;
+    display: flex;
+    align-items: center;
+    justify-content: space-evenly;
+}
+.compose-beads i {
+    display: block;
+    width: 20%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: #7197a6;
+    box-shadow: 0 0 0 1px #ffffffde, 0 1px 3px 1px #062c4bd0;
+}
+.compose-beads i.left {
+    background: radial-gradient(circle at 37% 21%, #ffffff 6%, #4adbff 27%, #007abd 65%, #78f8ff);
+}
+.aero-compose-field {
+    display: flex;
+    container-type: size;
+    align-items: center;
+    padding-left: calc(.33 * var(--field-height));
+    border-radius: var(--field-height);
+    background: linear-gradient(white 72%, #e9fafc);
+    box-shadow: 0 2px 6px #072b4561, inset 0 -2px 2px #5291a340;
+    overflow: hidden;
+}
+.aero-compose-field:focus-within {
+    box-shadow: 0 0 0 2px #4accf5, 0 0 0 3px #e4fcff, 0 2px 12px #0735508c;
+}
+.aero-compose-field .compose-count {
+    white-space: nowrap;
+    font-size: 31cqh;
+    color: #15668c;
+    font-weight: 670;
+    padding: 0 23cqh 0 0;
+    border-right: 1px solid #b2cddd;
+}
+.aero-compose-field input {
+    min-width: 0;
+    padding: 0 0 0 28cqh;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    outline: none;
+    cursor: text;
+    appearance: none;
+    height: 100%;
+    flex: 1;
+    color: #0a2d48;
+    font: 515 max(14px, 43.636cqh)/1.2 'Pretendard Variable', sans-serif;
+}
+.aero-compose-field input::placeholder { color: #557388; font-weight: 440; opacity: 1; }
+.aero-live-composer .aero-compose-send {
+    position: relative;
+    height: 100%;
+    flex: 0 0 130cqh;
+    border-radius: 40cqh;
+}
+.aero-compose-send::after { top: 50%; left: 44%; width: 43.636cqh; height: 43.636cqh; }
+.aero-compose-send:hover { background: #c3f0ff; }
+.aero-live-composer .aero-compose-send:focus-visible { outline-offset: -3px; }
+.aero-live-composer[aria-busy=true] .aero-compose-send::after {
+    width: 42cqh;
+    height: 42cqh;
+    border-radius: 50%;
+    background: none;
+    border: 5cqh solid #d1eaf1;
+    border-top-color: #077bae;
+    animation: aero-wait .85s linear infinite;
+}
+@keyframes aero-wait { to { transform: translate(-50%, -50%) rotate(360deg); } }
+@media (pointer: coarse) {
+    .aero-compose-field input { font-size: max(16px, 40cqh); }
+}
+
+/* 고정한 핵심 채팅과 삭제 버튼. 남은 시간은 하단의 선으로 나타냅니다. */
+.aero-live-controls [data-action=core] {
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    padding: 0 calc(23 * var(--d));
+    background: #fffc;
+    border-radius: calc(30 * var(--d));
+    box-shadow: inset 0 0 0 1px #fff8, 0 2px 9px #43091761;
+    backdrop-filter: blur(9px);
+    color: #e40019;
+    text-shadow: 0 1px 1px #fff;
+    font-size: max(13px, 24 * var(--d));
+    line-height: 1.3;
+    font-weight: 620;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+.aero-live-controls [data-action=core].multiline { font-size: max(12px, 21 * var(--d)); }
+.aero-live-controls [data-action=core]:disabled { opacity: 1; background: #fff9f2e6; }
+.aero-live-controls [data-action=core]::after {
+    content: '';
+    position: absolute;
+    inset: auto 3% 0;
+    height: max(2px, 4 * var(--d));
+    background: #ff6472;
+    border-radius: 20px;
+    transform: scaleX(var(--time));
+    transform-origin: left center;
+}
+.aero-live-controls [data-action=core].urgent::after { background: #e80026; }
+.aero-live-controls [data-action=core]:is(:hover,[aria-expanded=true]) {
+    background: #fffffff5;
+    box-shadow: inset 0 0 0 1px #fff, 0 0 0 2px #ff6577, 0 3px 12px #510a2b40;
+}
+.aero-live-controls [data-action=delete] {
+    border-radius: 50%;
+    background: center / contain no-repeat url('../asset/image/aero_live/onair/delete.svg');
+    box-shadow: 0 2px 8px #1b344861;
+}
+.aero-live-controls [data-action=delete]:enabled:hover {
+    box-shadow: 0 0 0 2px white, 0 0 0 3px #ff3c53, 0 2px 9px #40122175;
+}
+.aero-live-controls :is([data-action=kick], [data-action=ignore], .onair-response) {
+    color: #15384c;
+    font-size: max(12px, 21 * var(--d));
+    font-weight: 655;
+    background: linear-gradient(#fff,#eaf7fcee 46%,#cbe5f1ed 51%,#fbffffef);
+    border-radius: calc(28 * var(--d));
+    box-shadow: inset 0 0 0 1px white, 0 2px 6px #12213259;
+    white-space: nowrap;
+}
+.aero-live-controls [data-action=kick] {
+    background: linear-gradient(#fff,#ffe1e1 49%,#ffc4c8 51%,#ffe3ec);
+    color: #9a1642;
+}
+.aero-live-controls :is([data-action=kick], [data-action=ignore], .onair-response):enabled:hover {
+    box-shadow: 0 0 0 2px #43ccff, 0 2px 7px #0d243ba3;
+    filter: brightness(1.12);
+}
+.aero-live-controls :is([data-action=kick],[data-action=ignore],[data-action=delete],.onair-response):enabled:active {
+    transform: translateY(1px);
+    filter: brightness(.94);
+}
+
+/* 후원 애니메이션의 원본 비율은 엔진에서 보존합니다. */
+.onair-donation {
+    position: absolute;
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    align-items: center;
+    font-weight: 510;
+    text-align: center;
+    padding: calc(11 * var(--d)) calc(16 * var(--d));
+    border-radius: calc(20 * var(--d));
+    background: linear-gradient(#ffffffee, #effbffda);
+    backdrop-filter: blur(12px);
+    box-shadow: inset 0 0 0 1px #fff, 0 2px 12px #1b38484d;
+}
+.onair-donation header {
+    display: flex;
+    align-items: baseline;
+    gap: .24em;
+    justify-content: center;
+    font-size: max(14px, 28.585 * var(--d));
+    letter-spacing: -.027em;
+    line-height: 1.13;
+    white-space: nowrap;
+}
+.onair-donation header strong { font-weight: 635; }
+.onair-donation header b { color: #0075c5; font-weight: 745; }
+.onair-donation header span { font-weight: 485; }
+.onair-donation p {
+    max-height: 3.8em;
+    margin: 0;
+    font-size: max(12px, 20 * var(--d));
+    line-height: 1.24;
+    overflow-wrap: anywhere;
+    word-break: keep-all;
+    text-wrap: pretty;
+}
+.donation-timer {
+    display: flex;
+    gap: .6em;
+    flex-direction: row-reverse;
+    align-items: center;
+    color: #175474;
+    font-size: max(11px, 18 * var(--d));
+    font-weight: 680;
+    line-height: 1.16;
+}
+.donation-timer span {
+    flex: 1;
+    height: max(4px, 7 * var(--d));
+    border-radius: 1em;
+    overflow: hidden;
+    background: #c7dfe6;
+    box-shadow: inset 0 1px 3px #02344c4f;
+}
+.donation-timer span::after {
+    content: '';
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    transform-origin: left center;
+    transform: scaleX(var(--time));
+    background: linear-gradient(#54bafa,#0a8bcc 50%,#02bdd1);
+}
+.urgent .donation-timer { color: #a31335; }
+.urgent .donation-timer span::after { background: #e62d55; }
+.aero-live-controls .onair-response {
+    display: flex;
+    align-items: center;
+    flex-direction: column;
+    justify-content: center;
+    font-size: max(11px, 19.5 * var(--d));
+    border-radius: calc(18 * var(--d));
+    gap: calc(3 * var(--d));
+}
+.onair-response::before {
+    content: '';
+    display: block;
+    height: 46%;
+    aspect-ratio: 1;
+    background: url('../asset/image/aero_live/broadcast.svg') no-repeat 0 0 / 400% 400%;
+}
+.onair-response[data-action=accept]::before { background-position: 66.66667% 33.33333%; }
+.onair-response[data-action=deny]::before { background-position: 100% 33.33333%; }
+.onair-response[data-action=joy]::before { background-position: 0 66.66667%; }
+.onair-response[data-action=anger]::before { background-position: 33.33333% 66.66667%; }
+.onair-response[data-action=sadness]::before { background-position: 66.66667% 66.66667%; }
+.onair-response[data-action=fun]::before { background-position: 100% 66.66667%; }
+.portrait .onair-donation { padding-left: calc(127 * var(--d)); }
+.portrait .onair-donation header { font-size: max(14px, 24.5 * var(--d)); }
+.portrait .onair-donation p { font-size: max(12px, 19 * var(--d)); }
+
+/* 화면을 흐르는 채팅은 메시지만, 목록에서는 작성자와 전문까지 표시합니다. */
+.aero-comments {
+    z-index: 2;
+    overflow: hidden;
+    contain: strict;
+    mask-image: linear-gradient(90deg, transparent, black 1.5%, black 98.5%, transparent);
+    color: white;
+    font-weight: 480;
+    text-shadow: 0 1px 2px #001723fa, 0 0 4px #001723d4, 0 0 8px #002342c4;
+}
+.aero-comments span {
+    position: absolute;
+    left: 0;
+    display: block;
+    max-width: 77%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 0 .36em;
+    box-sizing: border-box;
+    -webkit-text-stroke: .07em #0b293e91;
+    paint-order: stroke fill;
+    will-change: transform;
+}
+.aero-comments .mine {
+    color: #b8fffa;
+    font-weight: 670;
+    text-shadow: 0 1px 2px #002542, 0 0 5px #003c65, 0 1px 8px #054865;
+}
+.aero-comments.still span { will-change: auto; }
+.aero-feed {
+    z-index: 4;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid #eeffffcc;
+    overflow: hidden;
+    background: linear-gradient(145deg,#15405ac9,#101f36bb);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 3px 11px #0223416b, inset 0 1px 3px #ffffff95;
+    border-radius: 1em;
+    pointer-events: auto;
+    letter-spacing: -.012em;
+}
+.aero-feed header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: .22em .34em .22em 1em;
+    color: white;
+    font-size: 1.09em;
+    background: linear-gradient(#e8ffff35,#cef2ff19);
+}
+.aero-feed .feed-close {
+    width: 1.55em;
+    height: 1.55em;
+    line-height: 1;
+    font-size: 1.32em;
+    border-radius: 50%;
+}
+.aero-feed .feed-close:hover { background: #c1eeff36; }
+.aero-scroll {
+    min-height: 0;
+    flex: 1;
+    touch-action: pan-y;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #abdcf5a8 transparent;
+}
+.aero-scroll:focus-visible { outline: 2px solid #a8f5ff; outline-offset: -2px; }
 .aero-feed ol {
     margin: 0;
-    padding: 1.2em 5px 0 0;
+    padding: .4em .5em .5em;
     list-style: none;
     display: flex;
     flex-direction: column;
@@ -184,7 +690,7 @@
     box-shadow: inset 0 0 0 1.5px #5cf0ff, inset 0 2px 5px #36daff9c;
 }
 .aero-feed li b { font-weight: 740; margin-right: .32em; }
-.aero-feed button {
+.aero-feed .feed-latest {
     position: absolute;
     left: 50%;
     bottom: .3em;
@@ -201,39 +707,9 @@
     touch-action: manipulation;
     white-space: nowrap;
 }
-.aero-live-composer {
-    padding: 0;
-    border-radius: clamp(6px, .75em, 18px);
-    box-shadow: 0 3px 8px #092e4942;
-}
-.aero-live-composer input {
-    background: linear-gradient(#fcffffed, #d7f6ffef);
-    font-size: 34cqh;
-    font-weight: 540;
-    border-color: #f8ffff;
-    padding-left: 25%;
-}
-.aero-live-composer .aero-live-speaker { font-size: 29cqh; }
-.aero-live-controls .aero-expand {
-    border-radius: 23%;
-    border: 1px solid #d5f7ff;
-    box-shadow: inset 0 2px 5px #e8fdffa8, 0 2px 4px #07283d4a;
-    background: linear-gradient(#eaffffff,#c5e7f4 47%,#98cce7 51%,#dcf9ff);
-    color: #083d5e;
-}
-.aero-expand::before {
-    content: '';
-    position: absolute;
-    inset: 26%;
-    border: 2px solid;
-    border-radius: 16%;
-    clip-path: polygon(0 0,38% 0,38% 38%,62% 38%,62% 0,100% 0,100% 38%,62% 38%,62% 62%,100% 62%,100% 100%,62% 100%,62% 62%,38% 62%,38% 100%,0 100%,0 62%,38% 62%,38% 38%,0 38%);
-}
-.aero-expand[aria-pressed=true]::before { inset: 32%; box-shadow: 0 0 0 4px; }
-.aero-expand:hover { filter: brightness(1.09); }
-@media (pointer: coarse) {
-    .aero-live-composer input { font-size: max(16px, 34cqh); }
-    .aero-scroll { scrollbar-width: none; }
+@media (prefers-reduced-motion: reduce) {
+    .onair-progress i { transition: none; }
+    .aero-live-composer[aria-busy=true] .aero-compose-send::after { animation: none; }
 }
 
 .aero-coach-card {
