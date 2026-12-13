@@ -131,7 +131,7 @@ export class AeroLiveChatFeed {
                 this.list.insertBefore(row, previous ? previous.nextSibling : this.list.firstChild);
             }
             previous = row;
-            if ((!added && !rebuild) || chat.kind === 'core' || elapsedSeconds - chat.atSeconds > 14) continue;
+            if (!path.rows.length || (!added && !rebuild) || chat.kind === 'core' || elapsedSeconds - chat.atSeconds > 14) continue;
             const el = node('span', row.classList.contains('mine') ? 'mine' : '', this.flow);
             el.textContent = broadcastText(chat.text, scene.playerName);
             fresh.push({ el, chat });

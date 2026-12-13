@@ -102,7 +102,7 @@ export class AeroLiveBroadcastHud {
     }
 
     #layout(l, scale, expanded, donated) {
-        const rect = expanded ? l.expandedCaption : l.heroDialogue;
+        const rect = expanded ? (donated ? l.giftCaption : l.expandedCaption) : l.heroDialogue;
         if (this.layout !== l || scale !== this.scale || this.donated !== donated) {
             this.donated = donated;
             this.layout = l;

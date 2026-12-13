@@ -28,7 +28,15 @@ export function commentTracks(layout, scale, limitY, donation) {
     // ver3의 위·아래 두 묶음을 유지하고 긴 화면에서 비어 있는 줄을 보충합니다.
     for (const fraction of [.571, .219, .633, .17, .70, .51, .267, .76]) add(height * fraction);
     for (let y = top; y <= bottom && rows.length < 7; y += line + 7) add(y);
-    if (!rows.length) rows.push({ y: Math.max(0, bottom), start: 0 });
+    // 세로 여백이 거의 없으면 얼굴 오른쪽에서 끝나는 짧은 경로를 둡니다.
+    // 그조차 들어가지 않는 동안에도 메시지 전문은 채팅 기록에 남습니다.
+    if (!rows.length && top <= bottom) {
+        let start = (actor.x + actor.w * .65) / scale + 8;
+        if (gift && top + line > gift.y / scale - 6 && top < (gift.y + gift.h) / scale + 6) {
+            start = Math.max(start, (gift.x + gift.w) / scale + 8);
+        }
+        if (width - start >= size * 8) rows.push({ y: top, start });
+    }
     return { rows, width, size, line, speed: width / (portrait ? 4.9 : 6.75), gap: size * 1.5 };
 }
 

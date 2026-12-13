@@ -3,12 +3,13 @@
  * 좁아지면 가독성과 터치 면적을 위해 컨트롤을 영상과 독립적으로 확대합니다.
  */
 export function createBroadcastLayout({ x = 0, w, h, scaleRatio = 1, coreActions, instructions }) {
-    const portrait = w / h < 1.16;
+    const portrait = w / h < 1.16 || (w / scaleRatio < 480 && w / h < 1.45);
     const compact = !portrait && (h / scaleRatio < 570 || w / scaleRatio < 1020);
     const d = portrait ? Math.min(w / 590, h / 840)
         : compact ? Math.min(w / 1180, h / 654)
         : Math.min(w / 1920, h / 1080);
     const W = w / d, H = h / d;
+    const unit = d / scaleRatio;
     const rect = (left, top, width, height) => ({
         x: x + left*d, y: top*d, w: width*d, h: height*d
     });
@@ -71,19 +72,25 @@ export function createBroadcastLayout({ x = 0, w, h, scaleRatio = 1, coreActions
     const panelWidth = Math.min(480, W - pad*2);
     const producerFrame = rect(W - pad - panelWidth, historyTop, panelWidth, 273);
 
-    const center = portrait ? W/2 : compact ? 234 : 278.8;
+    const center = portrait ? W/2 : compact ? 230 : 278.8;
     const giftTop = portrait ? top + 127 : compact ? top + 84 : 166;
-    const giftWidth = portrait ? W - 2*pad : compact ? 425 : 492;
+    const giftWidth = portrait ? W - 2*pad : compact ? 438 : 492;
     const giftLeft = center - giftWidth / 2;
-    const imageW = portrait ? 118 : compact ? 177 : 285.85;
+    // 실제 글꼴의 최소 크기에서도 후원자의 이름·최장 문장·타이머를 함께 표시합니다.
+    const copyH = portrait ? 150 : compact ? Math.max(148, (unit < .55 ? 98 : 92) / unit)
+        : Math.max(143, 90 / unit);
+    const actionH = portrait ? 86 : compact ? 77 : 82;
+    const artSpace = H - bottom - Math.max(captionHeight, 78/unit) - giftTop - copyH - actionH - 12;
+    const imageW = portrait ? 118 : compact ? Math.min(177, Math.max(35, artSpace) / .75) : 285.85;
     const imageH = imageW*.75;
     const giftGraphic = rect(portrait ? giftLeft + 8 : center - imageW / 2, giftTop, imageW, imageH);
     const labelY = giftTop + (portrait ? 0 : imageH + (compact ? 5 : 13));
-    const copyH = portrait ? 150 : compact ? 133 : 143;
     const giftActionsY = labelY + copyH + 7;
-    const actionH = portrait ? 86 : compact ? 77 : 82;
     const donationArea = rect(giftLeft, giftTop, giftWidth, giftActionsY + actionH - giftTop);
     const donationCard = rect(giftLeft, labelY, giftWidth, copyH);
+    const beside = Math.max(captionX, giftLeft + giftWidth + 18);
+    const giftCaption = compact ? rect(beside, expandedY - captionHeight - 29.5,
+        Math.min(captionWidth, W - pad - beside), captionHeight) : expandedCaption;
     const afterGift = giftActionsY + actionH + 14;
     const room = expandedCaption.y / d - afterGift - 12;
     const giftHistory = portrait
@@ -98,7 +105,7 @@ export function createBroadcastLayout({ x = 0, w, h, scaleRatio = 1, coreActions
         producerFrame, history, giftHistory, giftMetrics, launcher, composer,
         chatArea: core, normalChatArea: core, managedChatArea: raised, coreActionRects,
         chatExample: expandedCaption, coreExample: core, freeChatCount: launcher,
-        donationArea, donationCard, donationAlert: giftGraphic,
+        donationArea, donationCard, giftCaption, donationAlert: giftGraphic,
         donationActionRects: grid(instructions, giftLeft, giftActionsY, giftWidth, actionH, 6)
     };
 }

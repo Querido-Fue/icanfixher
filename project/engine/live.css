@@ -84,7 +84,8 @@
 .onair-label::before {
     content: '';
     position: absolute;
-    left: 0;
+    /* 작은 화면에서 LIVE가 최소 글자 크기에 도달해도 점과 글자 사이를 띄웁니다. */
+    left: min(0px, 100% - 10 * var(--d) - 2.30em);
     top: 50%;
     width: calc(10 * var(--d));
     height: calc(10 * var(--d));
@@ -285,6 +286,10 @@
     font-weight: 485;
 }
 .onair-subtitle p.long { pointer-events: auto; touch-action: pan-y; }
+@media (max-height: 460px) and (max-width: 479px) {
+    .portrait .onair-subtitle { font-size: max(12px, 24 * var(--d)); }
+    .portrait .onair-subtitle p { line-height: 1.32; }
+}
 .onair-notice {
     position: absolute;
     z-index: 4;
@@ -592,6 +597,10 @@
 .onair-response[data-action=anger]::before { background-position: 33.33333% 66.66667%; }
 .onair-response[data-action=sadness]::before { background-position: 66.66667% 66.66667%; }
 .onair-response[data-action=fun]::before { background-position: 100% 66.66667%; }
+.compact .onair-donation { padding-block: calc(8 * var(--d)); }
+.compact .onair-donation header { font-size: max(12px, 28.585 * var(--d)); }
+.compact .onair-donation p { max-height: 5em; line-height: 1.19; text-wrap: balance; }
+.compact .onair-response { font-size: max(10.5px, 19.5 * var(--d)); letter-spacing: -.04em; }
 .portrait .onair-donation { padding-left: calc(127 * var(--d)); }
 .portrait .onair-donation header { font-size: max(14px, 24.5 * var(--d)); }
 .portrait .onair-donation p { font-size: max(12px, 19 * var(--d)); }

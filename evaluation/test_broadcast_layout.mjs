@@ -24,8 +24,8 @@ function inside(outer, ...items) {
 }
 
 test('방송 영상이 화면을 채우고 채팅·자막·조작 영역이 겹치지 않습니다', () => {
-    for (const w of [320, 360, 390, 740, 810, 844, 968, 1030, 1150, 1280, 1920]) {
-        for (const h of [360, 504, 568, 700, 720, 844, 900, 1080]) {
+    for (const w of [320, 360, 390, 440, 480, 540, 568, 600, 640, 740, 810, 844, 968, 1030, 1150, 1280, 1920]) {
+        for (const h of [320, 360, 390, 430, 504, 568, 700, 720, 844, 900, 1080]) {
             const l = createBroadcastLayout({ x: 5, w, h, coreActions, instructions });
             assert.deepEqual(l.heroStage, l.backdrop);
             const tools = [l.topBar, l.chatHistoryButton, l.endButton, l.expand];
@@ -35,6 +35,7 @@ test('방송 영상이 화면을 채우고 채팅·자막·조작 영역이 겹�
             inside(l.backdrop, ...tools, l.history, l.heroDialogue, l.launcher, trash);
             inside(l.backdrop, ...tools, l.producerFrame);
             inside(l.backdrop, ...tools, l.donationArea, l.heroDialogue, l.launcher);
+            inside(l.backdrop, ...tools, l.donationArea, l.giftCaption, l.composer, l.launcher);
             inside(l.donationArea, l.donationCard, ...l.donationActionRects);
             inside(l.donationArea, l.donationAlert);
             assert.ok(l.donationArea.y + l.donationArea.h < l.actor.y + l.actor.h*.31
