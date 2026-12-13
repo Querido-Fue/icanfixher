@@ -1,9 +1,11 @@
 import { AERO_LIVE_SCENE_CONSTANTS } from '../data/scene/aero_live/aero_live_scene_constants.js';
+import { TITLE_SCENE_CONSTANTS } from '../data/scene/title/title_scene_constants.js';
 
 const AERO_ASSETS = AERO_LIVE_SCENE_CONSTANTS.ASSET || {};
 const AERO_WALLPAPER = AERO_ASSETS.WALLPAPER || {};
 
 const IMAGE_PATHS = Object.freeze([
+    TITLE_SCENE_CONSTANTS.POSTER.overview,
     AERO_ASSETS.TOPIC_SELECT_ARTWORK?.PATH,
     AERO_WALLPAPER.BASE_PATH,
     AERO_WALLPAPER.NORMAL_PATH,

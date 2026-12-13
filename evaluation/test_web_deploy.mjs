@@ -35,6 +35,14 @@ test('캐릭터 표정과 포즈 10종의 원본과 배포 파일이 개편 전�
     }
 });
 
+test('주제 아이콘과 캐릭터가 함께 있는 원화도 개편 전 바이트와 일치한다', async () => {
+    for (const dir of ['../project', '../dist' + GAME_PATH]) {
+        const bytes = await readFile(new URL(dir + '/asset/image/title.png', import.meta.url));
+        assert.equal(createHash('sha256').update(bytes).digest('hex'),
+            '6a12f61c83b12a67a5d192d761844064ee3f4f8b70bf3bb4ceddd769af7c5c0a');
+    }
+});
+
 test('기존 게임의 두 경로와 서비스 바인딩만 사용한다', () => {
     assert.equal(settings.name, 'icanfixher-game');
     assert.deepEqual(settings.routes.map(route => route.pattern), ['jukchang.com/game/icanfixher', 'jukchang.com/game/icanfixher/*']);

@@ -22,7 +22,7 @@ async function check() {
     assert.match(document, /<base href="\.\/engine\/">/);
     assert.match(document, /src="\.\/script\/main.js"/);
     for (const file of [
-        'engine/script/game_main.js', 'engine/script/scene/title/_studio_room.js',
+        'engine/script/game_main.js', 'engine/script/scene/title/_studio_room.js', 'asset/image/title.png',
         'engine/script/scene/aero_live/_aero_live_wallpaper_effect_pass.js', 'engine/style.css',
         ...process.argv.slice(2)
     ]) {
@@ -47,7 +47,7 @@ async function check() {
         assert.ok((await readFile(new URL(file, output))).equals(Buffer.from(await response.arrayBuffer())), name);
     };
     for (let i = 0; i < poses.length; i += 3) await Promise.all(poses.slice(i, i + 3).map(verifyPose));
-    console.log('공개 캐릭터 원본 일치', poses.length);
+    console.log('공개 캐릭터 원본 일치', poses.length, '및 주제 선택 원화');
     // 계약 버전이 없는 요청은 모델을 호출하기 전에 API에서 거부해야 합니다.
     const contract = await request(new URL('api', root), {
         method: 'POST', body: '{}',

@@ -1,128 +1,157 @@
-import * as THREE from '../../../vendor/three-r160/three.module.min.js';
-import { TITLE_SCENE_CONSTANTS as SHOTS, TITLE_EYE_HEIGHT } from '../../data/scene/title/title_scene_constants.js';
-import { buildStudio } from './_studio_model.js';
+import { TITLE_SCENE_CONSTANTS as MEDIA } from 'data/scene/title/title_scene_constants.js';
+import { STUDIO_TRACKS } from 'data/scene/title/studio_tracks.mjs';
+import { screenProjection, clipIndex } from './_studio_projection.mjs';
+import { StudioSurface } from './_studio_surface.js';
 
-// Exact critically damped spring step. A new destination preserves velocity mid-flight.
-function damp(value, velocity, goal, dt) {
-    const rate = 6.8, decay = Math.exp(-rate * dt);
-    const offset = value - goal;
-    const tangent = velocity + rate * offset;
-    return [(offset + tangent * dt) * decay + goal, (velocity - tangent * rate * dt) * decay];
-}
+const projection = Object.fromEntries(Object.entries(STUDIO_TRACKS)
+    .map(([id, track]) => [id, track.screen.map(screenProjection)]));
+const overview = projection.desk[0];
 
-function shotValues(shot) {
-    return [...shot.floor, ...shot.look];
-}
-
+/**
+ * 렌더된 카메라 경로를 재생하고 실제로 표시된 프레임에 액정 좌표를 맞춥니다.
+ * 끝점에는 별도 고해상도 렌더를 사용합니다. 동영상은 선택한 경로만 불러옵니다.
+ */
 export class StudioRoom {
-    constructor(host, StillRenderer = null) {
+    constructor(host) {
         this.host = host;
-        this.scene = new THREE.Scene();
-        this.camera = new THREE.PerspectiveCamera(59, 1, 0.045, 30);
-        this.values = shotValues(SHOTS.overview);
-        this.goal = this.values.slice();
-        this.speed = this.values.map(() => 0);
-        this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-        this.isStill = StillRenderer !== null;
-        this.renderer = this.isStill ? new StillRenderer() :
-            new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
-        try {
-            if (!this.isStill) {
-                this.renderer.setClearColor(0, 0);
-                this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
-                this.renderer.shadowMap.enabled = true;
-                this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-                this.renderer.shadowMap.autoUpdate = false;
-                this.renderer.shadowMap.needsUpdate = true;
-            }
-            const sky = new THREE.HemisphereLight('#edfbff', '#a8c5b7', 1.63);
-            const key = new THREE.DirectionalLight('#fff0d8', 2.16);
-            key.position.set(3.6, 8.8, 4.8);
-            key.castShadow = true;
-            Object.assign(key.shadow.camera, { left: -6.3, right: 6.3, top: 6, bottom: -5.6, far: 24 });
-            key.shadow.camera.updateProjectionMatrix();
-            key.shadow.mapSize.set(1024, 1024);
-            key.shadow.normalBias = 0.018;
-            key.shadow.bias = -0.00035;
-            const rim = new THREE.DirectionalLight('#b0eaff', 0.98);
-            rim.position.set(-4, 4, -2);
-            const lamp = new THREE.PointLight('#f4ffd0', 3.2, 4);
-            lamp.position.set(2.63, 1.98, -2.36);
-            this.scene.add(sky, key, rim, lamp);
-            buildStudio(this.scene);
-            this.renderer.domElement.setAttribute('aria-hidden', 'true');
-            host.append(this.renderer.domElement);
+        this.events = new AbortController();
+        this.images = new Map();
+        this.movies = new Map();
+        this.motion = null;
+        this.shot = 'overview';
+        this.reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+        this.surface = new StudioSurface(host, this.events.signal);
+        this.surface.project(overview);
+        const main = this.poster('overview');
+        main.hidden = false;
+        this.ready = Promise.all([main.decode().catch(() => {
+            if (!this.events.signal.aborted && !main.naturalWidth) this.host.classList.add('studio-missing');
+        }), this.surface.ready]).then(() => {
+            if (this.events.signal.aborted) return;
             this.resize();
             this.render();
-        } catch (error) {
-            this.dispose();
-            throw error;
+        });
+    }
+
+    poster(id) {
+        if (!this.images.has(id)) {
+            const photo = new Image();
+            photo.alt = '';
+            photo.draggable = false;
+            photo.hidden = true;
+            photo.className = 'studio-photo';
+            photo.fetchPriority = id === 'overview' ? 'high' : 'auto';
+            photo.src = MEDIA.POSTER[id];
+            this.images.set(id, photo);
+            this.host.prepend(photo);
         }
+        return this.images.get(id);
     }
 
-    frame(id, strength = 1) {
-        const origin = shotValues(SHOTS.overview);
-        // On focus, turn towards the object first. Activation completes the walk up to it.
-        this.goal = shotValues(SHOTS[id]).map((value, i) =>
-            THREE.MathUtils.lerp(origin[i], value, i < 2 ? strength * strength : strength)
-        );
+    prepare(id) {
+        this.poster(id);
+        if (this.reduced.matches || navigator.connection?.saveData) return null;
+        if (!this.movies.has(id)) {
+            const video = document.createElement('video');
+            if (!video.canPlayType('video/webm; codecs="vp9"')) return null;
+            video.className = 'studio-movie';
+            video.muted = true;
+            video.playsInline = true;
+            video.disablePictureInPicture = true;
+            video.preload = 'auto';
+            video.hidden = true;
+            video.src = MEDIA.VIDEO[id];
+            this.movies.set(id, video);
+            this.host.insertBefore(video, this.surface.canvas);
+        }
+        return this.movies.get(id);
     }
 
-    advance(seconds) {
-        const dt = Math.min(0.12, Math.max(0, seconds));
-        let moving = false;
-        for (let i = 0; i < this.values.length; i++) {
-            const current = this.values[i], goal = this.goal[i];
-            if (current === goal && this.speed[i] === 0) continue;
-            const [value, speed] = damp(current, this.speed[i], goal, dt);
-            if (this.isStill || this.reducedMotion.matches || (Math.abs(value - goal) < 0.015 && Math.abs(speed) < 0.1)) {
-                this.values[i] = goal;
-                this.speed[i] = 0;
-            } else {
-                this.values[i] = value;
-                this.speed[i] = speed;
-                moving = true;
+    go(id, back = false) {
+        if (this.motion) return;
+        const movie = this.prepare(id);
+        const track = STUDIO_TRACKS[id];
+        const motion = this.motion = {
+            id, back, movie, track,
+            lastProgress: performance.now(), frame: -1,
+            target: back ? 'overview' : id
+        };
+        this.surface.clearPointer();
+        if (!movie || movie.error) {
+            motion.failed = true;
+            return;
+        }
+        // 복귀 구간을 정방향과 같은 파일에 이어 붙여 브라우저 역재생을 피합니다.
+        const start = back ? track.reverse / track.fps : 0;
+        if (Math.abs(movie.currentTime - start) > 1/track.fps) movie.currentTime = start;
+        if (movie.requestVideoFrameCallback) {
+            const sync = (_, meta) => {
+                if (this.motion !== motion) return;
+                this.showFrame(motion, meta.mediaTime);
+                if (this.motion === motion) motion.callback = movie.requestVideoFrameCallback(sync);
+            };
+            motion.callback = movie.requestVideoFrameCallback(sync);
+        }
+        movie.play().catch(() => { motion.failed = true; });
+    }
+
+    showFrame(motion, seconds) {
+        const { movie, track, id, back } = motion;
+        const frame = Math.round(seconds * track.fps);
+        if (movie.seeking || frame === motion.frame || (back && frame < track.last)) return;
+        motion.frame = frame;
+        motion.lastProgress = performance.now();
+        movie.hidden = false;
+        this.surface.project(projection[id][clipIndex(track, seconds)]);
+    }
+
+    advance() {
+        const motion = this.motion;
+        if (!motion) return true;
+        const { movie, track, back, target } = motion;
+        const stalled = performance.now() - motion.lastProgress > 2300;
+        const failed = motion.failed || movie?.error || stalled || this.reduced.matches;
+        if (!failed) {
+            if (movie.readyState >= 2 && !movie.requestVideoFrameCallback) {
+                this.showFrame(motion, movie.currentTime);
             }
-            this.dirty = true;
+            const endFrame = back ? track.reverse + track.last : track.last;
+            if (!movie.ended && motion.frame < endFrame) return false;
         }
-        return !moving;
+        if (motion.callback != null) movie.cancelVideoFrameCallback(motion.callback);
+        motion.callback = null;
+        const photo = this.poster(target);
+        // 느린 연결에서 이동이 먼저 끝나도 빈 화면을 표시하지 않습니다.
+        if (movie) movie.pause();
+        if (!photo.complete && !stalled) return false;
+        const hasPhoto = photo.naturalWidth > 0;
+        const keepFrame = !hasPhoto && !failed && movie?.readyState >= 2;
+        if (movie) {
+            movie.hidden = !keepFrame;
+        }
+        this.shot = target;
+        this.motion = null;
+        const visible = hasPhoto || keepFrame ? target : 'overview';
+        for (const [name, image] of this.images) image.hidden = name !== visible || !hasPhoto && keepFrame;
+        this.surface.project(visible === 'overview' ? overview : projection[visible].at(STUDIO_TRACKS[visible].last));
+        return true;
     }
 
-    resize() {
-        const { width, height } = this.host.getBoundingClientRect();
-        const w = Math.max(1, width), h = Math.max(1, height);
-        const aspect = w / h;
-        // Keep a comfortable horizontal field on the portrait stage without a zoom during motion.
-        const portraitFov = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(30)) / aspect);
-        this.camera.fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(portraitFov), 59, 78);
-        const stacked = window.matchMedia('(max-aspect-ratio: 1/1)').matches;
-        // Place the point of interest beside the desktop menu or above the mobile controls.
-        this.camera.setViewOffset(w, h, stacked ? 0 : -0.125 * w, 0, w, h);
-        this.renderer.setSize(w, h, false);
-        this.dirty = true;
-    }
-
-    render() {
-        if (!this.dirty) return;
-        const [x, z, tx, ty, tz] = this.values;
-        this.camera.position.set(x, TITLE_EYE_HEIGHT, z);
-        this.camera.lookAt(tx, ty, tz);
-        this.renderer.render(this.scene, this.camera);
-        this.dirty = false;
-    }
+    resize() { this.surface.resize(); }
+    render() { this.surface.draw(this.shot === 'desk' || this.motion?.id === 'desk'); }
 
     dispose() {
-        const geometries = new Set(), materials = new Set();
-        this.scene.traverse(object => {
-            if (object.isInstancedMesh) object.dispose();
-            if (object.geometry) geometries.add(object.geometry);
-            if (object.material) materials.add(object.material);
-            object.shadow?.dispose();
-        });
-        for (const geometry of geometries) geometry.dispose();
-        for (const material of materials) { material.map?.dispose(); material.dispose(); }
-        this.renderer.dispose();
-        this.renderer.forceContextLoss?.();
-        this.renderer.domElement.remove();
+        this.events.abort();
+        this.surface.destroy();
+        if (this.motion?.callback != null) this.motion.movie.cancelVideoFrameCallback(this.motion.callback);
+        this.motion = null;
+        for (const video of this.movies.values()) {
+            video.pause();
+            video.removeAttribute('src');
+            video.load();
+        }
+        this.movies.clear();
+        this.images.clear();
+        this.host.replaceChildren();
     }
 }

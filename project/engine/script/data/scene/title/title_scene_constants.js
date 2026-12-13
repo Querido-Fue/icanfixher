@@ -1,9 +1,14 @@
-// Floor positions in the open aisle (x, z). All views use one standing eye height.
-export const TITLE_EYE_HEIGHT = 2.54;
-
+/** 실제 장면에서 촬영한 정지 화면과 정방향·복귀 카메라 트랙입니다. */
 export const TITLE_SCENE_CONSTANTS = Object.freeze({
-    overview: { floor: [2.90, 2.70], look: [-0.64, 1.99, -1.93] },
-    desk: { floor: [-0.72, -0.06], look: [1.06, 2.13, -2.53] },
-    shelf: { floor: [-1.91, -0.30], look: [-2.53, 2.15, -2.51] },
-    door: { floor: [-1.58, 1.84], look: [-3.76, 1.82, 1.53] }
+    POSTER: Object.freeze({
+        overview: '../asset/image/studio/overview.webp',
+        desk: '../asset/image/studio/desk.webp',
+        shelf: '../asset/image/studio/shelf.webp',
+        door: '../asset/image/studio/door.webp'
+    }),
+    VIDEO: Object.freeze({
+        desk: '../asset/image/studio/desk.webm',
+        shelf: '../asset/image/studio/shelf.webm',
+        door: '../asset/image/studio/door.webm'
+    })
 });

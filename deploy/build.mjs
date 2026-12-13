@@ -32,6 +32,7 @@ async function collect(directory, extensions, files) {
         const relative = directory + '/' + entry.name;
         if (entry.isSymbolicLink()) throw new Error('배포 링크 금지 ' + relative);
         if (entry.name.startsWith('.') || entry.name === 'node_modules') continue;
+        if (relative === 'engine/vendor/three-r160') continue;
         if (entry.isDirectory()) await collect(relative, extensions, files);
         else if (entry.isFile() && extensions.has(path.extname(entry.name))) files.add(relative);
     }

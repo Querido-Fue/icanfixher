@@ -1,90 +1,109 @@
-import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
-import { mkdir } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
-import { GAME_ORIGIN, GAME_PATH } from '../deploy/worker.mjs';
+import { withGame, target, width, height } from './game_browser.mjs';
 
-const online = process.argv.includes('--production');
-const base = new URL(GAME_PATH + '/', GAME_ORIGIN);
-const root = new URL('../dist' + GAME_PATH + '/', import.meta.url);
-const captures = new URL('./artifacts/aero-lab/' + (online ? 'production/' : 'local/'), import.meta.url);
-const width = Number(process.env.AERO_WIDTH || 1280);
-const height = Number(process.env.AERO_HEIGHT || 720);
-await mkdir(captures, { recursive: true });
+const reduced = process.argv.includes('--reduced');
+const deskOnly = process.argv.includes('--desk');
+const probe = () => window.Game.systemHandler.sceneSystem.scene.room.surface.pass.getStatus();
 
-const browser = await chromium.launch({
-    channel: process.env.AERO_BROWSER || 'chrome', headless: true,
-    args: ['--enable-gpu', '--disable-background-networking']
-});
-try {
-    const page = await browser.newPage({ viewport: { width, height }, locale: 'ko-KR', serviceWorkers: 'block' });
-    const errors = [];
-    const screenshot = async name => page.screenshot({ path: fileURLToPath(new URL(name + '.png', captures)) });
-    page.on('pageerror', error => errors.push(error.stack || error.message));
-    page.on('requestfailed', req => {
-        if (req.url().startsWith(base.href)) errors.push([req.url(), req.failure()?.errorText]);
-    });
-    page.on('console', msg => {
-        if (['error', 'warning'].includes(msg.type())) console.log(msg.type(), msg.location().url.split('?')[0], msg.text().slice(0, 300));
-        if (msg.location().url.startsWith('https://static.cloudflareinsights.com/')) return;
-        if (msg.type() === 'error') errors.push(msg.text().slice(0, 300));
-    });
-    page.on('response', response => {
-        if (response.status() >= 400) errors.push(response.status() + ' ' + response.url());
-    });
-    // 공개 사이트에서는 정적 파일을 직접 받고 API 호출만 대체합니다.
-    await page.route(online ? new URL('api', base).href : '**/*', async route => {
-        const url = new URL(route.request().url());
-        if (!url.href.startsWith(base.href)) return route.abort();
-        const name = url.pathname.slice(base.pathname.length) || 'index.html';
-        if (name === 'api') return route.fulfill({ json: { ok: false, error: 'offline' } });
-        const local = new URL(name, root);
-        assert.ok(local.href.startsWith(root.href));
-        await route.fulfill({
-            path: fileURLToPath(local),
-            contentType: /\.m?js$/.test(name) ? 'text/javascript;charset=utf-8' : undefined
+await withGame(async ({ page, frames, shot, requests }) => {
+    const button = name => page.getByRole('button', { name, exact: true });
+    const view = await page.locator('.studio-view').boundingBox();
+    const point = (x,y) => [view.x + x*view.width, view.y + y*view.height];
+    const motion = async (id, back = false) => {
+        if (reduced) return;
+        await page.waitForFunction(({ id, back }) => {
+            const m = window.Game.systemHandler.sceneSystem.scene?.room?.motion;
+            return m && m.id === id && m.back === back && m.frame >= (back ? m.track.reverse + 10 : 12);
+        }, { id, back }, { timeout: 5000 });
+        const video = page.locator('.studio-movie:visible');
+        assert.deepEqual(await video.evaluate(v => [v.videoWidth, v.videoHeight, v.muted]), [1920, 1080, true]);
+        assert.equal(await page.locator('.studio-marker:visible, .studio-detail:visible').count(), 0);
+        if (!back) await shot('camera-' + id);
+    };
+    const settled = id => page.waitForFunction(key => {
+        const room = window.Game.systemHandler.sceneSystem.scene?.room;
+        return room && !room.motion && room.shot === key;
+    }, id);
+    const noOverlays = async () => {
+        const visibleInside = await page.evaluate(() => {
+            const screen = document.querySelector('.studio-screen').getBoundingClientRect();
+            const labels = document.querySelectorAll('.studio-marker, .studio-name, .studio-detail');
+            return Array.from(labels).filter(label => {
+                const r = label.getBoundingClientRect();
+                return r.width && r.height && r.right > screen.left && r.left < screen.right
+                    && r.bottom > screen.top && r.top < screen.bottom;
+            }).map(label => label.textContent.trim());
         });
-    });
-    const status = () => page.evaluate(() => window.Game.systemHandler.sceneSystem.scene.renderer.getWallpaperEffectStatus());
-    const frames = count => page.evaluate(async n => {
-        for (let i = 0; i < n; i++) await new Promise(resolve => requestAnimationFrame(resolve));
-    }, count);
-    try {
-        await page.goto(base.href);
-        await page.waitForFunction(() => window.Game?.systemHandler.sceneSystem.scene.room);
-        await frames(30);
-        await screenshot('studio');
-        await page.getByRole('button', { name: /방송 시작/ }).click();
-        await page.getByRole('textbox', { name: '플레이어 닉네임' }).waitFor();
-        await page.waitForFunction(() => window.Game.systemHandler.sceneSystem.scene?.renderer?.getWallpaperEffectStatus().ready);
-        await frames(25);
-        await screenshot('nickname');
-        const first = await status();
-        assert.equal(first.mode, 'full', JSON.stringify(first.shaders));
-        assert.equal(first.lastGlError, 0);
-        assert.deepEqual(first.passes.lastOrder, first.passes.expectedOrder);
-        assert.equal(first.assets.length, 4);
-        assert.ok(first.assets.every(asset => asset.ready && asset.src.includes('/summer_')));
-        await page.mouse.move(width * .07, height * .65);
-        await frames(2);
-        await page.mouse.move(width * .235, height * .67, { steps: 14 });
-        await page.mouse.click(width * .235, height * .67);
-        await frames(6);
-        await screenshot('ripples');
-        const after = await status();
-        console.log('파문', { mode: after.mode, webgl: after.webglVersion, frames: after.simulation.frameCount,
-            movements: after.metrics.pointerMoves, clicks: after.metrics.clicks });
-        assert.ok(after.metrics.pointerMoves > first.metrics.pointerMoves);
-        assert.equal(after.metrics.clicks, first.metrics.clicks + 1);
-        assert.deepEqual(after.metrics.resourceAllocations, first.metrics.resourceAllocations);
-        assert.equal(after.lastGlError, 0);
-        assert.deepEqual(errors, []);
-        console.log('게임 화면 검증 완료', online ? base.href : 'dist', width, height);
-    } catch (error) {
-        console.error(errors);
-        await screenshot('failed');
-        throw error;
+        assert.deepEqual(visibleInside, []);
+        assert.equal(await page.locator('.studio-view').innerText(), '');
+    };
+
+    await page.waitForFunction(() => window.Game.systemHandler.sceneSystem.scene.room.surface.pass?.ready);
+    await shot('studio');
+    await noOverlays();
+    const start = await page.evaluate(probe);
+    assert.equal(start.mode, 'full');
+    assert.equal(start.lastGlError, 0);
+    if (!deskOnly) {
+        await page.mouse.click(...point(.307, .301));
+        await motion('shelf');
+        await settled('shelf');
+        await page.getByRole('heading', { name: '플레이 가이드' }).waitFor();
+        await frames(18);
+        await shot('shelf');
+        await page.keyboard.press('Escape');
+        await motion('shelf', true);
+        await settled('overview');
+        assert.equal(await button('플레이 가이드').evaluate(el => el === document.activeElement), true);
+        await page.mouse.click(...point(.1645, .429));
+        await motion('door');
+        await settled('door');
+        await frames(18);
+        await shot('door');
+        await button('게임 종료').click();
+        await page.getByText('이제 이 탭을 닫아도 됩니다.').waitFor();
+        await button('타이틀로 돌아가기').click();
+        await motion('door', true);
+        await settled('overview');
     }
-} finally {
-    await browser.close();
-}
+    await page.mouse.move(...point(.485, .491));
+    await frames(3);
+    await page.mouse.move(...point(.691, .532), { steps: 12 });
+    await frames(6);
+    const hover = await page.evaluate(probe);
+    assert.ok(hover.metrics.pointerMoves > start.metrics.pointerMoves);
+    assert.deepEqual(hover.metrics.resourceAllocations, start.metrics.resourceAllocations);
+    await noOverlays();
+    await shot('monitor');
+    console.log('방송실', { mode: hover.mode, movements: hover.metrics.pointerMoves, reduced });
+    await page.mouse.click(...point(.691, .532));
+    await motion('desk');
+    if (!reduced) assert.equal((await page.evaluate(probe)).metrics.clicks, 1);
+    else assert.equal(requests.some(url => url.endsWith('.webm')), false);
+    await page.getByRole('textbox', { name: '플레이어 닉네임' }).waitFor();
+    assert.equal(await page.locator('.studio-title').count(), 0);
+    const status = () => page.evaluate(() => window.Game.systemHandler.sceneSystem.scene.renderer.getWallpaperEffectStatus());
+    await page.waitForFunction(() => window.Game.systemHandler.sceneSystem.scene?.renderer?.getWallpaperEffectStatus().ready);
+    await frames(25);
+    await shot('nickname');
+    const first = await status();
+    assert.equal(first.mode, 'full', JSON.stringify(first.shaders));
+    assert.equal(first.lastGlError, 0);
+    assert.deepEqual(first.passes.lastOrder, first.passes.expectedOrder);
+    assert.equal(first.assets.length, 4);
+    assert.ok(first.assets.every(asset => asset.ready && asset.src.includes('/summer_')));
+    await page.mouse.move(...point(.07, .65));
+    await frames(2);
+    await page.mouse.move(...point(.218, .67), { steps: 14 });
+    await page.mouse.click(...point(.218, .67));
+    await frames(6);
+    await shot('ripples');
+    const after = await status();
+    console.log('파문', { mode: after.mode, webgl: after.webglVersion, frames: after.simulation.frameCount,
+        movements: after.metrics.pointerMoves, clicks: after.metrics.clicks });
+    assert.ok(after.metrics.pointerMoves > first.metrics.pointerMoves);
+    assert.equal(after.metrics.clicks, first.metrics.clicks + 1);
+    assert.deepEqual(after.metrics.resourceAllocations, first.metrics.resourceAllocations);
+    assert.equal(after.lastGlError, 0);
+    console.log('게임 화면 검증 완료', target, width, height);
+}, { page: { reducedMotion: reduced ? 'reduce' : 'no-preference' } });
