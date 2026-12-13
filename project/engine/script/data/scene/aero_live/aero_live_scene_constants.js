@@ -60,11 +60,7 @@ export const AERO_LIVE_SCENE_CONSTANTS = Object.freeze({
         PANEL_RADIUS_WH: 1.7,
         DONATION_ALERT_SECONDS: 5.5,
         STATUS_TOAST_SECONDS: 3.2,
-        TITLE_FONT_WH: 4.6,
-        SUBTITLE_FONT_WH: 2.0,
-        BODY_FONT_WH: 1.72,
-        SMALL_FONT_WH: 1.35,
-        METRIC_FONT_WH: 1.55
+        BODY_FONT_WH: 1.72
     }),
     COLORS: Object.freeze({
         SKY_TOP: '#55B9F2',

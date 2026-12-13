@@ -85,7 +85,7 @@ export class AeroLiveControls {
 
     sync(scene) {
         if (!this.root) return;
-        const visible = scene.mode === 'results' || (scene.mode === 'live' && !scene.tutorial?.isActive());
+        const visible = scene.mode === 'live' && !scene.tutorial?.isActive();
         if (!visible && this.root.hidden) return;
         this.revision = (this.revision || 0) + 1;
         this.scale = Math.max(.0001, getScaleRatio());
@@ -110,10 +110,7 @@ export class AeroLiveControls {
                 this.expand.title = full ? '전체 화면 해제' : '전체 화면';
             }
         }
-        if (scene.mode === 'results') {
-            this.#syncButton('restart', scene.resultRestartButton, '같은 주제 재방송');
-            this.#syncButton('topics', scene.resultTopicsButton, '다른 주제 선택');
-        } else if (modal) {
+        if (modal) {
             this.#syncButton('cancel', scene.modalCancelButton, '계속 방송');
             this.#syncButton('confirm', scene.modalConfirmButton, '조기 종료');
         } else if (visible) {

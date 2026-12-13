@@ -6,7 +6,7 @@
   "scripts": {
     "build": "node deploy/build.mjs",
     "check": "npm run build && node --test evaluation/test_web_deploy.mjs evaluation/test_studio_projection.mjs evaluation/test_broadcast_layout.mjs evaluation/test_aero_live_tutorial.mjs && node evaluation/test_aero_live_proxy_static_security.mjs && wrangler deploy --dry-run",
-    "test:ui": "node evaluation/test_visuals.mjs && node evaluation/test_studio_fallback.mjs && node evaluation/test_entry_ui.mjs && node evaluation/test_broadcast_ui.mjs && node evaluation/test_stream_overlay.mjs",
+    "test:ui": "node evaluation/test_visuals.mjs && node evaluation/test_studio_fallback.mjs && node evaluation/test_entry_ui.mjs && node evaluation/test_broadcast_ui.mjs && node evaluation/test_stream_overlay.mjs && node evaluation/test_broadcast_report.mjs",
     "dev": "npm run build && wrangler dev --local",
     "deploy": "npm run check && wrangler deploy --strict",
     "verify": "node deploy/verify.mjs"

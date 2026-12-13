@@ -19,6 +19,7 @@ import { pinnedChatRow } from './_aero_live_chat_layout.mjs';
 import { createBroadcastLayout } from './_aero_live_broadcast_layout.mjs';
 import { AeroLiveTutorialCard } from './_aero_live_tutorial_card.js';
 import { AeroLiveChatFeed } from './_aero_live_chat_feed.js';
+import { AeroLiveReport } from './_aero_live_report.js';
 import { AeroLiveControls } from './_aero_live_controls.js';
 import { AeroLiveDomComposer } from './_aero_live_dom_composer.js';
 import { AeroLiveTopicPicker } from './_aero_live_topic_picker.js';
@@ -261,6 +262,14 @@ export class AeroLiveScene extends BaseScene {
         });
         this.chatFeed = new AeroLiveChatFeed();
         this.controls = new AeroLiveControls();
+        this.report = new AeroLiveReport({
+            onRestart: () => {
+                if (this.mode === MODE_RESULTS) this.#restartBroadcast();
+            },
+            onTopics: () => {
+                if (this.mode === MODE_RESULTS) this.#returnToTopicSelect();
+            }
+        });
         this.guide = new AeroLiveTutorialCard({
             advance: () => this.#advanceTutorial(),
             skip: () => this.#skipTutorial()
@@ -426,6 +435,8 @@ export class AeroLiveScene extends BaseScene {
         this.chatFeed?.destroy();
         this.chatFeed = null;
         this.#setLiveViewport(false);
+        this.report?.destroy();
+        this.report = null;
         this.controls?.destroy();
         this.controls = null;
         this.topicPicker?.destroy();
@@ -463,8 +474,6 @@ export class AeroLiveScene extends BaseScene {
             endButton: this.endButton,
             modalCancelButton: this.modalCancelButton,
             modalConfirmButton: this.modalConfirmButton,
-            resultRestartButton: this.resultRestartButton,
-            resultTopicsButton: this.resultTopicsButton,
             earlyEndModalOpen: this.earlyEndModalOpen,
             inputClassificationPending: this.inputClassificationPending,
             elapsedVisualSeconds: this.elapsedVisualSeconds,
@@ -476,7 +485,6 @@ export class AeroLiveScene extends BaseScene {
             heroResponseText: this.heroResponseText,
             heroResponseLabel: this.heroResponseLabel,
             heroResponseExpression: this.heroResponseExpression,
-            echoMemories: this.echoMemories.map((memory) => ({ ...memory })),
             aiStatus: this.aiService?.getStatus?.() || 'AI 준비',
             campaign: this.campaign?.getSnapshot?.() || null,
             tutorial: this.tutorial?.getPresentation?.(this.layout) || null
@@ -523,9 +531,8 @@ export class AeroLiveScene extends BaseScene {
             x: this.UIOffsetX, w: this.UIWW, h: this.WH,
             scaleRatio: getScaleRatio(), coreActions: CORE_ACTIONS, instructions: AERO_CONSTANTS.INSTRUCTIONS
         });
-        this.layoutPixelScale = this.layout.pixelScale;
         this.#buildTopicLayout();
-        this.#buildModalAndResultLayout();
+        this.#buildModalLayout();
         this.#rebuildButtons();
     }
 
@@ -551,11 +558,10 @@ export class AeroLiveScene extends BaseScene {
     }
 
     /**
-     * 조기 종료 모달과 결과 화면 버튼 사각형을 계산합니다.
+     * 닉네임 입력과 조기 종료 모달의 사각형을 계산합니다.
      * @private
      */
-    #buildModalAndResultLayout() {
-        const px = (value) => value * Math.max(1, finiteNumber(this.layoutPixelScale, 1));
+    #buildModalLayout() {
         const nicknameW = this.UIWW * 530 / 1280;
         const nicknameH = this.WH * 255 / 720;
         this.layout.nicknamePanel = {
@@ -576,22 +582,6 @@ export class AeroLiveScene extends BaseScene {
         this.layout.modal = { x: modalX, y: modalY, w: modalW, h: modalH };
         this.layout.modalCancel = { x: modalX + 30*scale, y: buttonY, w: buttonW, h: 46*scale };
         this.layout.modalConfirm = { x: modalX + 30*scale + buttonW + buttonGap, y: buttonY, w: buttonW, h: 46*scale };
-
-        const resultButtonW = Math.min(px(220), this.UIWW * 0.18);
-        const resultButtonH = Math.max(px(44), this.WH * 0.071);
-        const resultButtonY = this.WH * 0.82;
-        this.layout.resultRestart = {
-            x: this.UIOffsetX + this.UIWW * 0.5 - resultButtonW - buttonGap * 0.5,
-            y: resultButtonY,
-            w: resultButtonW,
-            h: resultButtonH
-        };
-        this.layout.resultTopics = {
-            x: this.UIOffsetX + this.UIWW * 0.5 + buttonGap * 0.5,
-            y: resultButtonY,
-            w: resultButtonW,
-            h: resultButtonH
-        };
     }
 
     /**
@@ -631,10 +621,6 @@ export class AeroLiveScene extends BaseScene {
         this.modalCancelButton.aeroRole = 'modal';
         this.modalConfirmButton = this.#createHitButton(this.layout.modalConfirm, () => this.#confirmEarlyEnd());
         this.modalConfirmButton.aeroRole = 'modal';
-        this.resultRestartButton = this.#createHitButton(this.layout.resultRestart, () => this.#restartBroadcast());
-        this.resultRestartButton.aeroRole = MODE_RESULTS;
-        this.resultTopicsButton = this.#createHitButton(this.layout.resultTopics, () => this.#returnToTopicSelect());
-        this.resultTopicsButton.aeroRole = MODE_RESULTS;
         this.tutorialAdvanceButton = this.#createHitButton(this.layout.backdrop, () => this.#advanceTutorial());
         this.tutorialAdvanceButton.aeroRole = 'tutorial-advance';
         this.#syncCoreRowButtons(true);
@@ -754,8 +740,6 @@ export class AeroLiveScene extends BaseScene {
         this.#setButtonState(this.endButton, live, interactionLocked);
         this.#setButtonState(this.modalCancelButton, this.earlyEndModalOpen, false);
         this.#setButtonState(this.modalConfirmButton, this.earlyEndModalOpen, false);
-        this.#setButtonState(this.resultRestartButton, this.mode === MODE_RESULTS, false);
-        this.#setButtonState(this.resultTopicsButton, this.mode === MODE_RESULTS, false);
         this.#setButtonState(this.tutorialAdvanceButton, tutorialActive && this.tutorial?.canAdvance?.() === true, false);
     }
 
@@ -793,8 +777,6 @@ export class AeroLiveScene extends BaseScene {
         this.endButton = null;
         this.modalCancelButton = null;
         this.modalConfirmButton = null;
-        this.resultRestartButton = null;
-        this.resultTopicsButton = null;
         this.tutorialAdvanceButton = null;
     }
 
@@ -804,6 +786,7 @@ export class AeroLiveScene extends BaseScene {
      */
     #syncComposerDom() {
         this.controls?.sync(this);
+        this.report?.sync(this.mode === MODE_RESULTS ? this.snapshot : null, this.echoMemories, this.playerName);
         this.chatFeed?.sync(this);
         this.guide?.sync(this.tutorial?.getPresentation?.(this.layout), this.layout);
         if (this.composer && this.layout?.composer) {
@@ -1341,6 +1324,7 @@ export class AeroLiveScene extends BaseScene {
             this.echoMemories = [
                 ...this.echoMemories,
                 {
+                    atSeconds: finiteNumber(this.snapshot?.elapsedSeconds, 0),
                     playerMessage: safeText(modelMessage, 180),
                     heroReply,
                     callbackText,
@@ -1352,6 +1336,7 @@ export class AeroLiveScene extends BaseScene {
         if (callbackText) {
             this.pendingEchoCallback = {
                 originBeatId: beatId,
+                memoryIndex: heroReply ? this.echoMemories.length - 1 : -1,
                 text: callbackText,
                 sentiment: intent === 'praise'
                     ? 'positive'
@@ -1539,7 +1524,7 @@ export class AeroLiveScene extends BaseScene {
     }
 
     /**
-     * 이전 비트의 최신 플레이어 채팅을 다음 비트의 제품 시청자 한 명이 한 번만 회상하게 합니다.
+     * 이전 비트의 최신 플레이어 채팅을 다음 비트의 시청자 한 명이 한 번만 회상하게 합니다.
      * @param {object} event - 새 beat-started 이벤트입니다.
      * @param {Set<string>} reservedViewerIds - 현재 모델 슬롯에 예약된 시청자 ID입니다.
      * @returns {object|null} 다음 비트 큐에 삽입할 콜백 채팅입니다.
@@ -1585,7 +1570,8 @@ export class AeroLiveScene extends BaseScene {
             viewer_id: viewerId,
             sentiment: pending.sentiment || 'neutral',
             text: safeText(pending.text, 180),
-            source: 'echo-callback'
+            source: 'echo-callback',
+            memoryIndex: pending.memoryIndex
         };
     }
 
@@ -1908,7 +1894,13 @@ export class AeroLiveScene extends BaseScene {
                 this.ambientChatSecondsRemaining = AMBIENT_CHAT_INTERVAL_SECONDS;
                 break;
             }
-            this.runtime.addGeneratedChats([chat], chat?.source || 'ambient');
+            const posted = this.runtime.addGeneratedChats([chat], chat.source || 'ambient');
+            if (chat.source === 'echo-callback' && posted?.accepted) {
+                // 다음 비트에서 실제로 공개된 회상만 해당 대화에 연결합니다.
+                const pair = this.echoMemories[chat.memoryIndex];
+                const reply = posted.chats[0];
+                if (pair && reply) pair.viewerReply = { author: reply.author, text: reply.text };
+            }
             this.ambientChatSecondsRemaining += AMBIENT_CHAT_INTERVAL_SECONDS;
             emitted = true;
         }

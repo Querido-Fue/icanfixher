@@ -401,7 +401,6 @@ export class AeroLiveRenderer {
             this.#syncGlassBackdropRevision();
             if (context.mode === 'nickname') this.#entryGlass(context.layout.nicknamePanel);
             else if (context.mode === 'topicSelect') this.#entryGlass(context.layout.topicPanel);
-            else if (context.mode === 'results') this.#results();
         }
         if (context.mode !== 'live') this.#toast();
         if (context.earlyEndModalOpen) this.#modal();
@@ -634,14 +633,14 @@ export class AeroLiveRenderer {
         return this.heroAssetRecords.find((record) => record.ready && record.image) || null;
     }
 
-    /** 세로 화면에서는 한가운데 잘라서 채운 배경의 실제 좌표계로 마우스를 변환합니다. */
+    /** 화면에 맞춰 가운데를 잘라낸 경우 배경의 실제 좌표계로 포인터를 변환합니다. */
     #wallpaperPointer() {
         const c = this.context;
         const pointer = c.wallpaperPointer;
-        if (!pointer || !this.portrait?.matches || (c.mode !== 'nickname' && c.mode !== 'topicSelect')) {
-            return pointer || null;
-        }
-        const scale = window.innerHeight * getScaleRatio() / c.WH;
+        const crop = c.mode === 'results'
+            || (this.portrait?.matches && (c.mode === 'nickname' || c.mode === 'topicSelect'));
+        if (!pointer || !crop || typeof window === 'undefined') return pointer || null;
+        const scale = Math.max(window.innerWidth / c.WW, window.innerHeight / c.WH) * getScaleRatio();
         return {
             x: c.WW / 2 + (pointer.x - c.WW / 2) / scale,
             y: c.WH / 2 + (pointer.y - c.WH / 2) / scale,
@@ -1537,178 +1536,6 @@ export class AeroLiveRenderer {
         this.widgets.bar({ x: row.x, y: row.y + row.h - 7*u, w: row.w, h: 7*u }, remaining / duration, '#df3856');
     }
 
-    /** 방송 결과 요약과 재시작 버튼을 그립니다. @private */
-    #results() {
-        const c = this.context;
-        const result = c.snapshot?.result || {};
-        const start = result.startMetrics || {};
-        const m = result.finalMetrics || c.snapshot?.metrics || {};
-        const metricDelta = result.metricDelta || {};
-        const s = c.snapshot?.stats || {};
-        const core = result.coreChats || {};
-        const moderation = result.moderation || {};
-        const playerMessages = result.playerMessages || {};
-        const donations = result.donations || {};
-        const endType = result.endType || c.snapshot?.endType || 'normal';
-        const endLabels = { normal: '방송 완료', early: '조기 종료', emergency: '긴급 종료' };
-        const endColor = endType === 'emergency' ? COLORS.NEGATIVE : endType === 'early' ? COLORS.WARNING : COLORS.POSITIVE;
-        const center = c.UIOffsetX + c.UIWW / 2;
-        this.#label(endLabels[endType] || '방송 종료', center, c.WH * .085, this.#size(UI.TITLE_FONT_WH), endColor, { align: 'center', weight: 950 });
-        this.#label(`${text(c.snapshot?.topic?.title || result.topic?.title || 'I Can Fix Her!', 50)} · ${clock(result.durationSeconds ?? c.snapshot?.elapsedSeconds)}`, center, c.WH * .145, this.#size(UI.SUBTITLE_FONT_WH), COLORS.INK, { align: 'center', weight: 850 });
-
-        const outer = { x: c.UIOffsetX + c.UIWW * .065, y: c.WH * .19, w: c.UIWW * .87, h: c.WH * .58 };
-        const left = { x: outer.x, y: outer.y, w: outer.w * .39, h: outer.h };
-        const right = { x: left.x + left.w + c.layout.gap, y: outer.y, w: outer.w - left.w - c.layout.gap, h: outer.h };
-        this.#panel(left, { fill: COLORS.GLASS_FILL_STRONG, tintStrength: .14 });
-        this.#panel(right, { fill: COLORS.GLASS_FILL_STRONG, tintColor: COLORS.AERO_PINK || COLORS.SKY_HAZE, tintStrength: .06 });
-        const leftX = left.x + left.w * .065;
-        const leftW = left.w * .87;
-        this.#label('시청자와 최종 지표', leftX, left.y + left.h * .07, this.#size(UI.SUBTITLE_FONT_WH), COLORS.DEEP_BLUE, { baseline: 'middle', weight: 950 });
-        const viewerGap = Math.max(4, c.layout.gap * .45);
-        const viewerCardW = (leftW - viewerGap * 2) / 3;
-        const viewerCardY = left.y + left.h * .12;
-        const viewerCardH = left.h * .125;
-        [
-            ['시작', displayedViewerCount(start.viewers), COLORS.INK],
-            ['종료', displayedViewerCount(m.viewers), COLORS.AQUA],
-            ['최고 동시', displayedViewerCount(result.peakViewers ?? m.peakViewers ?? m.viewers), COLORS.DEEP_BLUE]
-        ].forEach((item, index) => this.#resultStat(item[0], item[1], {
-            x: leftX + index * (viewerCardW + viewerGap), y: viewerCardY, w: viewerCardW, h: viewerCardH
-        }, item[2], true));
-
-        const positiveRatio = clamp(result.positiveViewerRatio ?? (number(m.viewers) > 0 ? number(m.positiveViewers) / number(m.viewers) * 100 : 0), 0, 100);
-        const negativeRatio = clamp(100 - positiveRatio, 0, 100);
-        const splitY = left.y + left.h * .265;
-        this.#resultStat('긍정 시청자', `${displayedViewerCount(m.positiveViewers)}명 · ${positiveRatio.toFixed(1)}%`, { x: leftX, y: splitY, w: leftW, h: left.h * .072 }, COLORS.POSITIVE);
-        this.#resultStat('부정 시청자', `${displayedViewerCount(m.negativeViewers)}명 · ${negativeRatio.toFixed(1)}%`, { x: leftX, y: splitY + left.h * .079, w: leftW, h: left.h * .072 }, COLORS.NEGATIVE);
-
-        const meters = [
-            [`스트레스 Δ${delta(metricDelta.stress)}`, m.stress, COLORS.NEGATIVE, false],
-            [`호감도 Δ${delta(metricDelta.affection)}`, m.affection, COLORS.POSITIVE, false],
-            ['최종 여론', m.opinion, COLORS.DEEP_BLUE, true],
-            ['최종 참여도', m.engagement, COLORS.AQUA, false]
-        ];
-        meters.forEach((row, index) => this.#meter(row[0], row[1], row[2], {
-            x: leftX,
-            y: left.y + left.h * (.435 + index * .105),
-            w: leftW,
-            h: left.h * .09
-        }, row[3]));
-        this.#resultStat('총 후원금', `${integer(donations.revenue ?? m.revenue)}원`, { x: leftX, y: left.y + left.h * .875, w: leftW, h: left.h * .085 }, COLORS.POSITIVE);
-
-        const rightX = right.x + right.w * .05;
-        const rightW = right.w * .9;
-        this.#label('프로듀서 리포트', rightX, right.y + right.h * .07, this.#size(UI.SUBTITLE_FONT_WH), COLORS.DEEP_BLUE, { baseline: 'middle', weight: 950 });
-        const report = [
-            ['핵심 채팅 성공', `${integer(core.succeeded ?? s.coreChatsSucceeded)}/${integer(core.presented ?? s.coreChatsPresented)}건`, COLORS.DEEP_BLUE],
-            ['긍정 채팅 오강퇴', `${integer(core.wrongPositiveKicks ?? s.wrongPositiveKicks)}건`, COLORS.NEGATIVE],
-            ['강퇴 · 삭제', `${integer(moderation.kicksUsed ?? s.kicksUsed)}회 · ${integer(moderation.deletedMessages ?? s.coreChatsDeleted)}건`, COLORS.NEGATIVE],
-            ['후원 적절 대응', `${integer(donations.appropriate ?? s.donationsAppropriate)}건`, COLORS.POSITIVE],
-            ['후원 실패', `${integer(donations.failed ?? s.donationFailures)}건`, COLORS.WARNING],
-            ['후원 총 발생', `${integer(donations.presented ?? s.donationsPresented)}건`, COLORS.AQUA]
-        ];
-        const reportGap = Math.max(4, c.layout.gap * .5);
-        const reportW = (rightW - reportGap) / 2;
-        report.forEach((item, index) => {
-            const column = index % 2;
-            const rowIndex = Math.floor(index / 2);
-            this.#resultStat(item[0], item[1], {
-                x: rightX + column * (reportW + reportGap),
-                y: right.y + right.h * (.125 + rowIndex * .105),
-                w: reportW,
-                h: right.h * .085
-            }, item[2]);
-        });
-
-        const intentLabels = { praise: '칭찬·응원', rebuttal: '반박·중재', provocation: '선동·자극', neutral: '중립', blocked: '전송 불가' };
-        const intents = Array.isArray(playerMessages.intents)
-            ? playerMessages.intents.slice(0, 3).map((intent) => intentLabels[intent] || text(intent, 18))
-            : [];
-        while (intents.length < 3) intents.push('미사용');
-        const intentRect = { x: rightX, y: right.y + right.h * .45, w: rightW, h: right.h * .105 };
-        this.#drawContent({ shape: 'roundRect', ...intentRect, radius: this.#radius() * .5, fill: 'rgba(66,224,208,0.13)' });
-        this.#label(`자유 채팅 판정 · ${integer(playerMessages.used ?? s.playerMessagesUsed)}/3회`, intentRect.x + intentRect.w * .035, intentRect.y + intentRect.h * .25, this.#size(UI.SMALL_FONT_WH), COLORS.INK_MUTED, { baseline: 'middle', weight: 850 });
-        this.#label(intents.map((intent, index) => `${index + 1} ${intent}`).join('  ·  '), intentRect.x + intentRect.w * .035, intentRect.y + intentRect.h * .68, this.#size(UI.BODY_FONT_WH), COLORS.DEEP_BLUE, { baseline: 'middle', weight: 900, maxWidth: intentRect.w * .93 });
-
-        const memories = Array.isArray(c.echoMemories) ? c.echoMemories : [];
-        const latestMemory = memories[memories.length - 1];
-        const memoryRect = {
-            x: rightX,
-            y: right.y + right.h * .585,
-            w: rightW,
-            h: right.h * .17
-        };
-        this.#drawContent({
-            shape: 'roundRect',
-            ...memoryRect,
-            radius: this.#radius() * .5,
-            fill: latestMemory ? 'rgba(154,133,255,0.14)' : 'rgba(95,203,255,0.1)'
-        });
-        this.#label(
-            latestMemory ? `방송이 기억한 순간 · ${integer(memories.length)}개` : '주요 순간',
-            memoryRect.x + memoryRect.w * .035,
-            memoryRect.y + memoryRect.h * .2,
-            this.#size(UI.SMALL_FONT_WH),
-            latestMemory ? (COLORS.AERO_VIOLET || COLORS.AQUA) : COLORS.INK_MUTED,
-            { baseline: 'middle', weight: 900, maxWidth: memoryRect.w * .93 }
-        );
-        if (latestMemory) {
-            this.#label(
-                `${c.playerName || '플레이어'} · ${latestMemory.playerMessage}`,
-                memoryRect.x + memoryRect.w * .035,
-                memoryRect.y + memoryRect.h * .43,
-                this.#size(UI.SMALL_FONT_WH),
-                COLORS.DEEP_BLUE,
-                { baseline: 'middle', weight: 850, maxWidth: memoryRect.w * .93 }
-            );
-            this.#label(
-                `AERO · ${latestMemory.heroReply}`,
-                memoryRect.x + memoryRect.w * .035,
-                memoryRect.y + memoryRect.h * .66,
-                this.#size(UI.SMALL_FONT_WH),
-                COLORS.INK,
-                { baseline: 'middle', weight: 800, maxWidth: memoryRect.w * .93 }
-            );
-            if (latestMemory.callbackText) {
-                this.#label(
-                    `채팅 · ${latestMemory.callbackText}`,
-                    memoryRect.x + memoryRect.w * .035,
-                    memoryRect.y + memoryRect.h * .87,
-                    this.#size(UI.SMALL_FONT_WH),
-                    COLORS.INK_MUTED,
-                    { baseline: 'middle', weight: 750, maxWidth: memoryRect.w * .93 }
-                );
-            }
-        } else {
-            const moments = Array.isArray(result.majorMoments) ? result.majorMoments : [];
-            const momentLines = moments.slice(-2)
-                .map((item) => text(item.text || item.label || item, 76))
-                .filter(Boolean);
-            const momentFontSize = this.#size(UI.SMALL_FONT_WH);
-            momentLines.forEach((line, index) => {
-                this.#label(`• ${line}`, memoryRect.x + memoryRect.w * .035, memoryRect.y + memoryRect.h * (.48 + index * .28), momentFontSize, COLORS.INK, { baseline: 'middle', weight: 750, maxWidth: memoryRect.w * .93 });
-            });
-        }
-        const heroRect = { x: rightX, y: right.y + right.h * .785, w: rightW, h: right.h * .15 };
-        this.#drawContent({ shape: 'roundRect', ...heroRect, radius: this.#radius() * .55, fill: COLORS.DARK_GLASS });
-        this.#label('아쿠아의 한마디', heroRect.x + heroRect.w * .035, heroRect.y + heroRect.h * .25, this.#size(UI.SMALL_FONT_WH), COLORS.AQUA, { baseline: 'middle', weight: 900 });
-        this.#wrapped(result.heroComment || '다음 방송에서도 함께해 줘.', heroRect.x + heroRect.w * .035, heroRect.y + heroRect.h * .47, heroRect.w * .93, this.#size(UI.BODY_FONT_WH), COLORS.GLASS_WHITE, 2);
-        this.#button(c.resultRestartButton, '같은 주제 재방송', COLORS.DEEP_BLUE, COLORS.GLASS_BORDER, COLORS.GLASS_WHITE);
-        this.#button(c.resultTopicsButton, '다른 주제 선택', COLORS.GLASS_FILL_STRONG, COLORS.DEEP_BLUE, COLORS.DEEP_BLUE);
-    }
-
-    /** 결과 화면의 짧은 라벨과 값을 한 행 또는 카드로 그립니다. @private */
-    #resultStat(label, value, rect, color = COLORS.DEEP_BLUE, stacked = false) {
-        this.#drawContent({ shape: 'roundRect', ...rect, radius: this.#radius() * .45, fill: 'rgba(95,203,255,0.13)' });
-        if (stacked) {
-            this.#label(label, rect.x + rect.w / 2, rect.y + rect.h * .28, this.#size(UI.SMALL_FONT_WH), COLORS.INK_MUTED, { align: 'center', baseline: 'middle', weight: 750, maxWidth: rect.w * .9 });
-            this.#label(value, rect.x + rect.w / 2, rect.y + rect.h * .68, this.#size(UI.METRIC_FONT_WH), color, { align: 'center', baseline: 'middle', weight: 950, maxWidth: rect.w * .9 });
-            return;
-        }
-        this.#label(label, rect.x + rect.w * .04, rect.y + rect.h / 2, this.#size(UI.SMALL_FONT_WH), COLORS.INK_MUTED, { baseline: 'middle', weight: 800, maxWidth: rect.w * .58 });
-        this.#label(value, rect.x + rect.w * .96, rect.y + rect.h / 2, this.#size(UI.METRIC_FONT_WH), color, { align: 'right', baseline: 'middle', weight: 950, maxWidth: rect.w * .4 });
-    }
-
     /** 첫 방송 전에 표시하는 포커스 비네팅과 안내 카드를 그립니다. @private */
     #tutorial() {
         const tutorial = this.context?.tutorial;
@@ -1893,78 +1720,6 @@ export class AeroLiveRenderer {
         const alpha = clamp(c.toastSecondsRemaining * 2, 0, 1);
         this.#drawContent({ shape: 'roundRect', ...rect, radius: 999, fill: COLORS.DARK_GLASS, stroke: COLORS.AQUA, lineWidth: 1.5, alpha });
         this.#label(toastText, rect.x + rect.w / 2, rect.y + rect.h / 2, this.#size(UI.BODY_FONT_WH), COLORS.GLASS_WHITE, { align: 'center', baseline: 'middle', weight: 850, maxWidth: rect.w - 36, alpha });
-    }
-
-    /** 상태 게이지를 그립니다. @private */
-    #meter(label, value, color, rect, opinion = false) {
-        const numeric = number(value);
-        const percent = opinion ? clamp((numeric + 100) / 2, 0, 100) : clamp(numeric, 0, 100);
-        const shown = opinion ? `${numeric > 0 ? '+' : ''}${Math.round(numeric)}` : `${Math.round(numeric)}%`;
-        this.#label(label, rect.x, rect.y + rect.h * .28, this.#size(UI.SMALL_FONT_WH), COLORS.INK_MUTED, { baseline: 'middle', weight: 800 });
-        this.#label(shown, rect.x + rect.w, rect.y + rect.h * .28, this.#size(UI.METRIC_FONT_WH), color, { align: 'right', baseline: 'middle', weight: 950 });
-        const bar = { x: rect.x, y: rect.y + rect.h * .58, w: rect.w, h: Math.max(6, rect.h * .16) };
-        this.#drawContent({
-            shape: 'roundRect', ...bar, radius: 999,
-            fill: {
-                type: 'linear', x1: 0, y1: bar.y, x2: 0, y2: bar.y + bar.h,
-                stops: [
-                    { offset: 0, color: 'rgba(5,37,59,0.62)' },
-                    { offset: 1, color: 'rgba(22,91,119,0.28)' }
-                ]
-            },
-            stroke: 'rgba(255,255,255,0.42)', lineWidth: 1, alpha: .72
-        });
-        if (percent > 0) {
-            const fillW = Math.max(bar.h, bar.w * percent / 100);
-            this.#drawContent({
-                shape: 'roundRect', x: bar.x, y: bar.y, w: fillW, h: bar.h, radius: 999,
-                fill: color, shadowBlur: 3, shadowColor: color
-            });
-            this.#drawContent({
-                shape: 'roundRect', x: bar.x + 1, y: bar.y + 1, w: Math.max(1, fillW - 2), h: Math.max(1, bar.h * .34), radius: 999,
-                fill: COLORS.GLASS_WHITE, alpha: .38
-            });
-            this.#drawContent({
-                shape: 'circle', x: bar.x + fillW - bar.h * .48, y: bar.y + bar.h * .5,
-                radius: Math.max(2, bar.h * .23), fill: COLORS.GLASS_WHITE, alpha: .7
-            });
-        }
-    }
-
-    /** 풀링 버튼 상태를 사용자 정의 Canvas 버튼으로 그립니다. @private */
-    #button(button, label, fill, stroke, textColor, disabled = false) {
-        if (!button?.visible) return;
-        const rect = this.#buttonRect(button);
-        const radius = Math.min(this.#radius() * .65, rect.h * .32);
-        const hover = disabled ? 0 : clamp(button.hoverValue, 0, 1);
-        this.#drawContent({
-            shape: 'roundRect', ...rect, radius,
-            fill: disabled ? COLORS.DARK_GLASS_SOFT : fill,
-            stroke,
-            lineWidth: 1.25,
-            alpha: disabled ? .45 : .96,
-            shadowBlur: disabled ? 0 : hover * 6,
-            shadowColor: stroke
-        });
-        if (!disabled) {
-            this.#drawContent({
-                shape: 'roundRect',
-                x: rect.x + 2,
-                y: rect.y + 2,
-                w: Math.max(1, rect.w - 4),
-                h: Math.max(2, rect.h * .38),
-                radius: Math.max(2, radius - 2),
-                fill: {
-                    type: 'linear', x1: 0, y1: rect.y, x2: 0, y2: rect.y + rect.h * .38,
-                    stops: [
-                        { offset: 0, color: 'rgba(255,255,255,0.52)' },
-                        { offset: 1, color: 'rgba(255,255,255,0)' }
-                    ]
-                },
-                alpha: .38 + hover * .14
-            });
-        }
-        this.#label(label, rect.x + rect.w / 2, rect.y + rect.h / 2, Math.min(this.#size(UI.BODY_FONT_WH), rect.h * .34), textColor, { align: 'center', baseline: 'middle', weight: 900, maxWidth: rect.w * .9, alpha: disabled ? .55 : 1 });
     }
 
     /** 유리 패널을 그립니다. @private */
