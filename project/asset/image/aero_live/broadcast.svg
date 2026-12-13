@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="ocean" x2=".2" y2="1">
+      <stop stop-color="#cfebff"/><stop offset=".4" stop-color="#21afe9"/>
+      <stop offset=".7" stop-color="#0574bd"/><stop offset="1" stop-color="#18c7ee"/>
+    </linearGradient>
+    <linearGradient id="leaf" x2=".1" y2="1">
+      <stop stop-color="#f9ffac"/><stop offset=".45" stop-color="#97d921"/>
+      <stop offset=".54" stop-color="#55ac04"/><stop offset="1" stop-color="#8ada1f"/>
+    </linearGradient>
+    <linearGradient id="rose" x2="0" y2="1">
+      <stop stop-color="#ffd6dc"/><stop offset=".4" stop-color="#fb5d6f"/>
+      <stop offset=".54" stop-color="#ce173a"/><stop offset="1" stop-color="#ff6470"/>
+    </linearGradient>
+    <linearGradient id="steel" x2="0" y2="1">
+      <stop stop-color="#fff"/><stop offset=".55" stop-color="#d7ecf7"/>
+      <stop offset=".64" stop-color="#8baac0"/><stop offset="1" stop-color="#eefcff"/>
+    </linearGradient>
+    <linearGradient id="gold" x2=".18" y2="1">
+      <stop stop-color="#fff9b4"/><stop offset=".37" stop-color="#ffcd39"/>
+      <stop offset=".59" stop-color="#fa9312"/><stop offset="1" stop-color="#ffcc26"/>
+    </linearGradient>
+    <radialGradient id="lemon" cx=".48" cy=".32" r=".69">
+      <stop stop-color="#fffde5"/><stop offset=".32" stop-color="#ffed67"/>
+      <stop offset=".75" stop-color="#ffc228"/><stop offset="1" stop-color="#ee8712"/>
+    </radialGradient>
+    <linearGradient id="shine" x2=".2" y2="1">
+      <stop stop-color="#fff" stop-opacity=".88"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <path id="head" d="M11 54C11 24 53 24 53 54Q32 62 11 54Z"/>
+    <path id="glow" d="M10 27C13 4 49 2 54 26Q36 36 10 27Z" fill="url(#shine)"/>
+    <circle id="sphere" cx="32" cy="32" r="27" stroke-width="2.3"/>
+    <g id="face">
+      <use href="#sphere" fill="url(#lemon)" stroke="#aa5e09"/>
+      <use href="#glow"/>
+      <path d="M13 42Q31 65 51 43" stroke="#fff9ab" stroke-width="2" opacity=".63" fill="none"/>
+    </g>
+    <g id="eyes" fill="#532d27">
+      <ellipse cx="22" cy="30" rx="3" ry="4.5"/><ellipse cx="42" cy="30" rx="3" ry="4.5"/>
+    </g>
+    <g id="slider">
+      <path d="M13 0h38" stroke="#143c5d" stroke-width="4.2" stroke-linecap="round"/>
+      <path d="M13 2h38" stroke="white" opacity=".75" stroke-linecap="round"/>
+    </g>
+  </defs>
+  <g stroke-width="1.6">
+    <!-- 시청자 -->
+    <g transform="translate(24 1) scale(.68)" fill="url(#leaf)" stroke="#3c8210">
+      <use href="#head"/><circle cx="32" cy="19" r="14"/>
+    </g>
+    <g transform="translate(-5 3) scale(.98)" fill="url(#ocean)" stroke="#005491">
+      <use href="#head"/><circle cx="32" cy="19" r="14.4"/>
+      <path d="M18 46Q24 36 35 37" stroke="#94ffff" fill="none"/>
+      <ellipse cx="29" cy="12" rx="7" ry="3" fill="white" opacity=".65" stroke="none"/>
+    </g>
+    <!-- 후원금 -->
+    <g transform="translate(64)" fill="url(#gold)" stroke="#ac600f">
+      <path d="M6 37h50v14C40 65 13 58 6 52Z"/>
+      <ellipse cx="31" cy="39" rx="25" ry="9"/>
+      <circle cx="34" cy="27" r="22"/>
+      <circle cx="34" cy="27" r="18.8" stroke="#fff9b5"/>
+      <path d="M22 19l5 16 7-15 7 15 5-16M21 26h26" stroke="#a15508" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      <path d="M17 21Q29 0 50 16L39 23Z" fill="url(#shine)" stroke="none"/>
+    </g>
+    <!-- 실시간 채팅 -->
+    <g transform="translate(128)" stroke-linejoin="round">
+      <path d="M46 19C69 21 67 50 54 51L55 60 43 53Q26 55 23 42Z" fill="url(#leaf)" stroke="#4c8a0a"/>
+      <path d="M13 39C-7 22 12 0 33 6 58 10 56 40 28 43L9 52Z" fill="url(#ocean)" stroke="#084e8b"/>
+      <path d="M7 23C12 1 39 4 45 18Q33 14 7 23Z" fill="url(#shine)"/>
+      <g fill="white"><circle cx="17" cy="25" r="3.3"/><circle cx="27" cy="25" r="3.3"/><circle cx="37" cy="25" r="3.3"/></g>
+    </g>
+    <!-- 프로듀서 콘솔 -->
+    <g transform="translate(192)">
+      <rect x="4" y="7" width="56" height="50" rx="9" fill="url(#steel)" stroke="#315b76" stroke-width="2.1"/>
+      <use href="#slider" y="19"/><use href="#slider" y="32"/><use href="#slider" y="45"/>
+      <circle cx="25" cy="19" r="6.4" fill="url(#ocean)" stroke="#005894"/>
+      <circle cx="43" cy="32" r="6.4" fill="url(#leaf)" stroke="#458510"/>
+      <circle cx="21" cy="45" r="6.4" fill="url(#rose)" stroke="#a72347"/>
+    </g>
+    <!-- 선물 -->
+    <g transform="translate(0 64)">
+      <rect x="9" y="22" width="46" height="36" rx="4" fill="url(#ocean)" stroke="#13558a"/>
+      <path d="M30 20Q11 20 11 10C11 2 28 8 32 19 37 7 49 1 52 9Q53 22 30 20Z" fill="none" stroke="#cf3657" stroke-width="5"/>
+      <rect x="5" y="16" width="54" height="14" rx="3.4" fill="url(#steel)" stroke="#4d809a"/>
+      <path d="M25 16h14v42H25Z" fill="url(#rose)" stroke="#ae153a"/>
+      <path d="M12 33V52M43 33h8" stroke="#aef5ff"/>
+    </g>
+    <!-- 마이크 -->
+    <g transform="translate(64 64)">
+      <path d="M14 26V30C14 54 50 54 50 30V26M32 49v8M24 58h16" fill="none" stroke="#8dffff" stroke-width="5" stroke-linecap="round"/>
+      <rect x="21" y="4" width="22" height="37" rx="11" fill="url(#steel)" stroke="#bffaff"/>
+      <path d="M22 16h7m-7 6h7m-7 6h7m6-12h7m-7 6h7m-7 6h7" stroke="#14769d" stroke-width="2.2"/>
+    </g>
+    <g transform="translate(128 64)">
+      <use href="#sphere" fill="url(#leaf)" stroke="#3b8105"/><use href="#glow"/>
+      <path d="m17 32 10 11 20-23" fill="none" stroke="white" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <g transform="translate(192 64)">
+      <use href="#sphere" fill="url(#rose)" stroke="#b4143c"/><use href="#glow"/>
+      <path d="m21 21 22 22m0-22L21 43" fill="none" stroke="white" stroke-width="7" stroke-linecap="round"/>
+    </g>
+    <!-- 기쁨, 분노, 슬픔, 즐거움 -->
+    <g transform="translate(0 128)">
+      <use href="#face"/><use href="#eyes"/>
+      <path d="M18 39Q32 55 46 39" stroke="#712a18" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+    </g>
+    <g transform="translate(64 128)">
+      <use href="#sphere" fill="url(#rose)" stroke="#b12d2d"/><use href="#glow"/>
+      <use href="#eyes"/>
+      <path d="m14 20 12 5m12 0 12-5M23 44q9-6 18 0" stroke="#66102b" stroke-width="3.8" stroke-linecap="round" fill="none"/>
+    </g>
+    <g transform="translate(128 128)">
+      <use href="#face"/><use href="#eyes"/>
+      <path d="m14 24 10-4m16 0 9 4M23 45Q33 37 41 45" stroke="#7d331b" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+      <path d="M46 34Q59 50 47 52Q36 51 46 34Z" fill="url(#ocean)" stroke="#006cbb"/>
+    </g>
+    <g transform="translate(192 128)">
+      <use href="#face"/>
+      <path d="M14 29q7-9 13 0m10 0q6-9 13 0" stroke="#63301a" stroke-width="4" stroke-linecap="round" fill="none"/>
+      <path d="M16 35Q32 39 48 35C45 56 19 56 16 35Z" fill="#74241d"/>
+      <path d="M19 36Q29 39 45 36L43 40Q33 43 21 40Z" fill="white"/>
+      <path d="M25 48Q32 42 39 48Q32 52 25 48Z" fill="#f87873"/>
+    </g>
+    <g transform="translate(0 192)">
+      <use href="#sphere" fill="url(#rose)" stroke="#b71741"/><use href="#glow"/>
+      <rect x="21" y="21" width="22" height="22" rx="3" fill="white"/>
+    </g>
+    <g transform="translate(64 192)" fill="url(#gold)" stroke="#af630d">
+      <path d="M19 15H5Q5 37 24 37M46 15h13Q59 37 41 37" fill="none" stroke-width="4"/>
+      <path d="M27 34h10v20H27Z"/>
+      <path d="M14 7h36q0 35-18 35T14 7Z"/>
+      <path d="M19 9q1 22 10 26" stroke="white" stroke-width="3.2" fill="none" opacity=".85"/>
+      <rect x="15" y="51" width="34" height="7" rx="3"/>
+    </g>
+    <g transform="translate(128 192)">
+      <use href="#sphere" fill="url(#steel)" stroke="#315575"/>
+      <circle cx="32" cy="32" r="21" fill="#f8ffff" stroke="#7baac8"/>
+      <path d="M32 17v16l11 4" stroke="#095880" stroke-width="4.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+    </g>
+    <g transform="translate(192 192)">
+      <use href="#sphere" fill="url(#ocean)" stroke="#06548f"/><use href="#glow"/>
+      <circle cx="32" cy="20" r="4.4" fill="white"/>
+      <path d="M32 31v15" stroke="white" stroke-width="7.5" stroke-linecap="round"/>
+    </g>
+  </g>
+</svg>

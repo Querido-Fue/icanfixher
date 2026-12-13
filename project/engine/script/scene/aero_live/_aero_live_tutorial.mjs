@@ -7,25 +7,25 @@ export const AERO_LIVE_TUTORIAL_STEPS = Object.freeze([
         id: 'chat-send',
         target: 'chat-send',
         title: '채팅 전송',
-        text: '채팅을 통해 방송에 참여하고 원하는 분위기로 채팅창을 이끌어 갈 수 있습니다.'
+        text: '채팅창에 메시지를 쓰고 전송을 누르면 아쿠아가 직접 답하거나 시청자가 반응할 수 있어요.'
     }),
     Object.freeze({
         id: 'free-chat',
         target: 'free-chat-count',
-        title: '채팅 횟수',
-        text: '1회 방송에서 3회까지 채팅을 보낼 수 있습니다. 횟수가 모두 차감되면 해당 방송에서는 더 이상 채팅을 칠 수 없습니다. 적절한 채팅으로 아쿠아의 방송을 도와주세요!'
+        title: '남은 채팅 횟수',
+        text: '한 방송에 채팅을 세 번 보낼 수 있어요. 파란 구슬 하나가 한 번이에요. 중요한 순간을 위해 남겨 두세요.'
     }),
     Object.freeze({
         id: 'core-chat',
         target: 'core',
         title: '핵심 채팅 관리',
-        text: '핵심 채팅을 클릭하면 강퇴하거나 삭제할 수 있습니다. 다만 너무 과하면 시청자가 떠날 수도 있으니 방송 흐름을 보며 관리해 주세요.'
+        text: '강조된 채팅을 누르면 강퇴, 삭제, 무시 중 고를 수 있어요. 빨간 막대가 사라지기 전에 채팅으로 직접 답해도 돼요.'
     }),
     Object.freeze({
         id: 'producer-console',
         target: 'producer',
-        title: '프로듀서 콘솔',
-        text: '아쿠아와 방송의 상태를 확인할 수 있습니다. 후원 메시지에 적절한 반응을 하도록 도와 방송을 성장시켜 주세요!'
+        title: '후원에 답하기',
+        text: '후원이 오면 메시지에 어울리는 반응을 골라 주세요. 선택에 따라 아쿠아의 기분과 방송 지표가 달라져요.'
     })
 ]);
 
@@ -78,7 +78,7 @@ function unionRect(first, second) {
 /** 레이아웃의 현재 단계 대상 영역을 반환합니다. */
 function resolveTargetRect(layout, target) {
     if (target === 'chat-send') {
-        return unionRect(layout?.chatArea, layout?.composer);
+        return unionRect(layout?.chatExample || layout?.chatArea, layout?.composer);
     }
     if (target === 'free-chat-count') {
         return safeRect(layout?.freeChatCount);
@@ -87,14 +87,14 @@ function resolveTargetRect(layout, target) {
         return safeRect(layout?.composer);
     }
     if (target === 'producer') {
-        return safeRect(layout?.left || layout?.producerContent);
+        return safeRect(layout?.donationArea || layout?.left || layout?.producerContent);
     }
     if (target === 'core') {
         const coreRects = Array.isArray(layout?.coreActionRects) ? layout.coreActionRects : [];
         const actionArea = coreRects.reduce((combined, rect) => (
             combined ? unionRect(combined, rect) : safeRect(rect)
         ), null);
-        return actionArea ? unionRect(layout?.chatArea, actionArea) : safeRect(layout?.chatArea);
+        return actionArea ? unionRect(layout?.coreExample || layout?.chatArea, actionArea) : safeRect(layout?.chatArea);
     }
     return safeRect(layout?.chatArea || layout?.right);
 }
@@ -145,10 +145,19 @@ export class AeroLiveTutorial {
     }
 
     /** 첫 단계의 비네팅 진입을 시작합니다. */
-    start() {
-        this.phase = 'opening-vignette';
+    start({ reducedMotion = false } = {}) {
+        this.reducedMotion = reducedMotion;
+        this.phase = reducedMotion ? 'waiting' : 'opening-vignette';
         this.phaseElapsedSeconds = 0;
         this.stepIndex = 0;
+    }
+
+    /** 건너뛰기 뒤 첫 이벤트 처리는 일반 완료와 같은 Scene 경계를 거칩니다. */
+    skip() {
+        if (!this.isActive()) return false;
+        this.phase = 'completed';
+        this.phaseElapsedSeconds = 0;
+        return true;
     }
 
     /** 튜토리얼이 게임 입력과 고정 스텝을 잠가야 하는지 반환합니다. */
@@ -170,6 +179,7 @@ export class AeroLiveTutorial {
         this.phase = this.stepIndex >= AERO_LIVE_TUTORIAL_STEPS.length - 1
             ? 'closing'
             : 'switching';
+        if (this.reducedMotion) this.update(VIGNETTE_DURATION_SECONDS + TEXT_DURATION_SECONDS);
         return true;
     }
 

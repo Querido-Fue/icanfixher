@@ -8,13 +8,13 @@ import {
 } from 'display/display_system.js';
 import { OverlaySession } from 'overlay/_overlay_session.js';
 import { getSetting } from 'runtime/runtime_settings.js';
-import { createFontString, truncateTextToWidth, wrapTextByCharacters } from 'util/font_util.js';
-import { buildVisibleChatRows } from './_aero_live_chat_layout.mjs';
+import { createFontString, truncateTextToWidth } from 'util/font_util.js';
+import { AeroLiveWidgets, vertical, wrapBroadcastText } from './_aero_live_widgets.mjs';
 import {
     getAeroLiveHeroAnimationFrame,
     resolveAeroLiveHeroPose
 } from './_aero_live_hero_animation.mjs';
-import { resolveAeroLivePlayerNameTemplate } from './_aero_live_player_identity.mjs';
+import { broadcastText, clamp, clock, delta, displayedViewerCount, integer, number, text } from './_aero_live_display_text.mjs';
 import { AeroLiveWallpaperEffectPass } from './_aero_live_wallpaper_effect_pass.js';
 
 const AERO_CONSTANTS = getData('AERO_LIVE_SCENE_CONSTANTS');
@@ -29,21 +29,6 @@ const HERO_POSE_PATHS = AERO_CONSTANTS.ASSET.HERO_POSE_PATHS || {};
 const HERO_EXPRESSION_POSES = AERO_CONSTANTS.ASSET.HERO_EXPRESSION_POSES || {};
 const HERO_FALLBACK_POSE = AERO_CONSTANTS.ASSET.HERO_FALLBACK_POSE || 'neutral';
 const FONT_FAMILY = 'Pretendard Variable, arial';
-const CONJOINING_JAMO_PATTERN = /[\u1100-\u1112\u1161-\u1175]/gu;
-const COMPATIBILITY_JAMO_BY_CONJOINING = Object.freeze({
-    'ᄀ': 'ㄱ', 'ᄁ': 'ㄲ', 'ᄂ': 'ㄴ', 'ᄃ': 'ㄷ', 'ᄄ': 'ㄸ', 'ᄅ': 'ㄹ',
-    'ᄆ': 'ㅁ', 'ᄇ': 'ㅂ', 'ᄈ': 'ㅃ', 'ᄉ': 'ㅅ', 'ᄊ': 'ㅆ', 'ᄋ': 'ㅇ',
-    'ᄌ': 'ㅈ', 'ᄍ': 'ㅉ', 'ᄎ': 'ㅊ', 'ᄏ': 'ㅋ', 'ᄐ': 'ㅌ', 'ᄑ': 'ㅍ', 'ᄒ': 'ㅎ',
-    'ᅡ': 'ㅏ', 'ᅢ': 'ㅐ', 'ᅣ': 'ㅑ', 'ᅤ': 'ㅒ', 'ᅥ': 'ㅓ', 'ᅦ': 'ㅔ',
-    'ᅧ': 'ㅕ', 'ᅨ': 'ㅖ', 'ᅩ': 'ㅗ', 'ᅪ': 'ㅘ', 'ᅫ': 'ㅙ', 'ᅬ': 'ㅚ',
-    'ᅭ': 'ㅛ', 'ᅮ': 'ㅜ', 'ᅯ': 'ㅝ', 'ᅰ': 'ㅞ', 'ᅱ': 'ㅟ', 'ᅲ': 'ㅠ',
-    'ᅳ': 'ㅡ', 'ᅴ': 'ㅢ', 'ᅵ': 'ㅣ'
-});
-const CORE_COLORS = Object.freeze({
-    kick: COLORS.NEGATIVE,
-    delete: COLORS.WARNING,
-    ignore: COLORS.NEUTRAL
-});
 const GLASS_STYLE = Object.freeze({
     BLUR: 20,
     TINT_STRENGTH: 0.12,
@@ -56,88 +41,6 @@ const DONATION_ALERT_SECONDS = Math.max(
     1,
     Number(AERO_CONSTANTS.UI?.DONATION_ALERT_SECONDS) || 5.5
 );
-const TOP_BAR_TIMER_COLOR = '#28566E';
-const TOP_BAR_STAT_LABEL_COLOR = 'rgba(245,254,255,0.86)';
-const DISPLAY_VIEWER_MULTIPLIER = 3;
-/**
- * 숫자를 지정한 범위로 제한합니다.
- * @param {*} value - 원본 값입니다.
- * @param {number} minimum - 최솟값입니다.
- * @param {number} maximum - 최댓값입니다.
- * @returns {number} 제한된 값입니다.
- */
-function clamp(value, minimum, maximum) {
-    const numeric = Number(value);
-    return Math.min(maximum, Math.max(minimum, Number.isFinite(numeric) ? numeric : minimum));
-}
-
-/**
- * 알 수 없는 값을 유한한 숫자로 바꿉니다.
- * @param {*} value - 원본 값입니다.
- * @param {number} [fallback=0] - 기본값입니다.
- * @returns {number} 유한한 숫자입니다.
- */
-function number(value, fallback = 0) {
-    const numeric = Number(value);
-    return Number.isFinite(numeric) ? numeric : fallback;
-}
-
-/**
- * 화면 출력 문자열에서 제어문자와 과도한 공백을 제거합니다.
- * @param {*} value - 원본 값입니다.
- * @param {number} [maxChars=240] - 최대 코드포인트 수입니다.
- * @returns {string} 안전한 한 줄 문자열입니다.
- */
-function text(value, maxChars = 240) {
-    return Array.from(String(value ?? '')
-        .normalize('NFKC')
-        .replace(CONJOINING_JAMO_PATTERN, (jamo) => COMPATIBILITY_JAMO_BY_CONJOINING[jamo] || jamo)
-        .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/gu, ' ')
-        .replace(/\s+/gu, ' ')
-        .trim())
-        .slice(0, maxChars)
-        .join('');
-}
-
-/**
- * 정수를 한국어 천 단위 문자열로 표시합니다.
- * @param {*} value - 표시할 값입니다.
- * @returns {string} 정수 문자열입니다.
- */
-function integer(value) {
-    return Math.round(number(value)).toLocaleString('ko-KR');
-}
-
-/**
- * 시청자 수는 연출용으로만 세 배 확대해 표기합니다.
- * 런타임 지표와 판정에는 원본 값을 계속 사용합니다.
- * @param {*} value - 원본 시청자 수입니다.
- * @returns {string} 확대된 시청자 수 문자열입니다.
- */
-function displayedViewerCount(value) {
-    return integer(number(value) * DISPLAY_VIEWER_MULTIPLIER);
-}
-
-/**
- * 초를 분:초 문자열로 표시합니다.
- * @param {*} seconds - 초 단위 값입니다.
- * @returns {string} 분:초 문자열입니다.
- */
-function clock(seconds) {
-    const total = Math.max(0, Math.floor(number(seconds)));
-    return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
-}
-
-/**
- * 결과 변화량을 부호가 포함된 정수 문자열로 표시합니다.
- * @param {*} value - 변화량입니다.
- * @returns {string} + 또는 - 부호가 포함된 문자열입니다.
- */
-function delta(value) {
-    const numeric = Math.round(number(value));
-    return `${numeric > 0 ? '+' : ''}${numeric}`;
-}
-
 /**
  * I Can Fix Her!의 Canvas 표현과 텍스트 레이아웃을 전담합니다.
  */
@@ -149,8 +52,6 @@ export class AeroLiveRenderer {
         this.destroyed = false;
         this.glassSession = null;
         this.glassSessionInitialized = false;
-        this.tutorialGlassSession = null;
-        this.tutorialGlassSessionInitialized = false;
         this.lastBackdropRevision = '';
         this.contentLayer = 'ui';
         this.wallpaperEffectPass = null;
@@ -201,7 +102,9 @@ export class AeroLiveRenderer {
         this.lastDrawMode = null;
         this.heroVisualStatus = null;
         const recordsByPath = new Map();
-        const pendingLoads = [];
+        this.textRows = new Map();
+        this.widgets = new AeroLiveWidgets(options => this.#drawContent(options), (...args) => this.#label(...args));
+        const pendingLoads = [this.widgets.load(AERO_CONSTANTS.ASSET.BROADCAST_ICONS_PATH)];
         const wallpaperLoads = [];
 
         const wallpaperPaths = {
@@ -488,16 +391,21 @@ export class AeroLiveRenderer {
         }
         this.liveStageBackgroundRenderedThisFrame = false;
         this.#ensureGlassSession();
-        this.#backdrop();
-        this.#syncGlassBackdropRevision();
-        if (context.mode === 'nickname') this.#entryGlass(context.layout.nicknamePanel);
-        else if (context.mode === 'topicSelect') this.#entryGlass(context.layout.topicPanel);
-        else if (context.mode === 'results') this.#results();
-        else this.#live();
-        this.#toast();
+        if (context.mode === 'live') {
+            // 촬영 화면이 모든 픽셀을 덮는 동안 아래쪽 수면 시뮬레이션과 블러 갱신을 중단합니다.
+            this.wallpaperRenderedThisFrame = false;
+            this.wallpaperEffectPass?.setPaused?.(true);
+            this.#live();
+        } else {
+            this.#backdrop();
+            this.#syncGlassBackdropRevision();
+            if (context.mode === 'nickname') this.#entryGlass(context.layout.nicknamePanel);
+            else if (context.mode === 'topicSelect') this.#entryGlass(context.layout.topicPanel);
+            else if (context.mode === 'results') this.#results();
+        }
+        if (context.mode !== 'live') this.#toast();
         if (context.earlyEndModalOpen) this.#modal();
         if (context.tutorial?.active) this.#tutorial();
-        else this.#releaseTutorialGlassSession();
     }
 
     /**
@@ -505,6 +413,8 @@ export class AeroLiveRenderer {
      */
     destroy() {
         this.destroyed = true;
+        this.widgets = null;
+        this.textRows.clear();
         for (const record of this.heroAssetRecords) {
             if (record.image) {
                 record.image.onload = null;
@@ -579,7 +489,6 @@ export class AeroLiveRenderer {
         this.glassSession?.release?.();
         this.glassSession = null;
         this.glassSessionInitialized = true;
-        this.#releaseTutorialGlassSession();
         this.lastBackdropRevision = '';
         this.contentLayer = 'ui';
         this.context = null;
@@ -596,27 +505,6 @@ export class AeroLiveRenderer {
         this.portrait = globalThis.matchMedia?.('(max-aspect-ratio: 11/10)');
         this.smallScreen = globalThis.matchMedia?.('(max-width: 760px), (max-height: 425px)');
         this.contentLayer = this.glassSession?.uiLayerId || 'ui';
-    }
-
-    /** 튜토리얼 카드가 이미 그려진 방송 UI 전체를 안전하게 블러할 상위 glass surface를 만듭니다. @private */
-    #ensureTutorialGlassSession() {
-        if (this.tutorialGlassSessionInitialized || this.destroyed) {
-            return this.tutorialGlassSession;
-        }
-        this.tutorialGlassSessionInitialized = true;
-        this.tutorialGlassSession = this.#createGlassSession({
-            layer: 1,
-            orderSequence: 0,
-            blurUpdateMode: 'always'
-        });
-        return this.tutorialGlassSession;
-    }
-
-    /** 튜토리얼이 끝났을 때 상위 glass surface를 반환합니다. @private */
-    #releaseTutorialGlassSession() {
-        this.tutorialGlassSession?.release?.();
-        this.tutorialGlassSession = null;
-        this.tutorialGlassSessionInitialized = false;
     }
 
     /** wallpaper asset이 settle된 뒤 scene 전용 GPU pass를 한 번만 준비합니다. @private */
@@ -766,7 +654,7 @@ export class AeroLiveRenderer {
         const c = this.context;
         this.wallpaperRenderedThisFrame = false;
         this.#ensureWallpaperEffectPass();
-        const tutorialActive = c.tutorial?.active === true;
+        const tutorialActive = c.tutorial?.active === true || c.earlyEndModalOpen;
         this.wallpaperEffectPass?.setPaused?.(tutorialActive);
         if (this.wallpaperEffectPass && this.glassSession?.effectLayerId) {
             this.wallpaperRenderedThisFrame = this.glassSession.renderBackdropEffect({
@@ -963,174 +851,132 @@ export class AeroLiveRenderer {
         });
     }
 
-    /** 메인·우상 채팅·우하 프로듀서 창으로 방송 화면을 그립니다. @private */
+    /** 방송 카메라를 먼저 채우고 상단 정보와 자막, 실시간 채팅만 영상 위로 얹습니다. */
     #live() {
-        this.#liveWindows();
-        this.#topBar();
         this.#hero();
+        this.#topBar();
+        this.#producer();
         this.#chatPanel();
-        this.#leftPanel();
+        this.#donation();
     }
 
-    /** baked skin을 대신하는 세 개의 실제 backdrop glass 방송 창을 그립니다. @private */
-    #liveWindows() {
-        const layout = this.context.layout;
-        [
-            [layout.mainFrame, 'live-main', COLORS.AERO_PINK || COLORS.SKY_HAZE, .04],
-            [layout.chatFrame, 'live-chat', COLORS.AQUA, .05],
-            [layout.producerFrame, 'live-producer', COLORS.AERO_VIOLET || COLORS.SKY_HAZE, .045]
-        ].forEach(([rect, role, tintColor, tintStrength]) => {
-            this.#panel(rect, {
-                role,
-                fill: 'rgba(235,251,255,0.18)',
-                flatFill: 'rgba(235,251,255,0.34)',
-                contentTint: 'rgba(245,254,255,0.025)',
-                stroke: 'rgba(255,255,255,0.24)',
-                innerStroke: 'rgba(255,255,255,0.1)',
-                tintColor,
-                tintStrength,
-                edgeStrength: .14,
-                topSheenHeight: Math.max(
-                    8 * this.#uiScale(),
-                    Math.min(rect.h * .13, 34 * this.#uiScale())
-                ),
-                topSheenAlpha: .72,
-                alpha: .92,
-                shadowRadius: 9
-            });
-        });
-    }
-
-    /** 방송 상단 상태 바를 그립니다. @private */
     #topBar() {
         const c = this.context;
-        const rect = c.layout.topBar;
-        const m = c.snapshot?.metrics || {};
-        const pad = c.layout.panelPad;
-        if (!this.#usesLiveWindowLayout()) {
-            this.#panel(rect, { fill: COLORS.GLASS_FILL_STRONG, tintStrength: .15 });
-        }
-        const pill = { x: rect.x + pad * .6, y: rect.y + rect.h * .24, w: Math.max(64, rect.h * 1.25), h: rect.h * .52 };
-        this.#drawContent({ shape: 'roundRect', ...pill, radius: 999, fill: COLORS.LIVE });
-        this.#label('● LIVE', pill.x + pill.w / 2, pill.y + pill.h / 2, this.#size(UI.SMALL_FONT_WH), COLORS.GLASS_WHITE, { align: 'center', baseline: 'middle', weight: 950 });
-        const titleX = pill.x + pill.w + pad * .7;
-        this.#label(c.snapshot?.topic?.title || 'I Can Fix Her!', titleX, rect.y + rect.h * .34, this.#size(UI.SUBTITLE_FONT_WH), COLORS.INK, { baseline: 'middle', weight: 950, maxWidth: rect.w * .26 });
-        this.#label(clock(c.snapshot?.elapsedSeconds), titleX, rect.y + rect.h * .68, this.#size(UI.SMALL_FONT_WH), TOP_BAR_TIMER_COLOR, { baseline: 'middle', weight: 700 });
-        if (this.#usesLiveWindowLayout()) {
-            this.#macWindowControls(c.layout.mainWindowControls, c.endButton);
-        } else {
-            this.#button(c.endButton, '종료', COLORS.DARK_GLASS, COLORS.NEGATIVE, COLORS.GLASS_WHITE);
-        }
-        const mainFrame = c.layout.mainFrame || rect;
-        const leftInset = Math.max(0, pill.x - mainFrame.x);
-        const statsRight = mainFrame.x + mainFrame.w - leftInset;
-        const statScale = this.#uiScale();
-        const statGap = Math.max(6 * statScale, rect.h * .075);
-        const desiredStatW = clamp(
-            rect.w * .104,
-            104 * statScale,
-            156 * statScale
-        );
-        const availableStatW = Math.max(
-            1,
-            (statsRight - (titleX + rect.w * .16) - statGap * 2) / 3
-        );
-        const statW = Math.min(
-            desiredStatW,
-            availableStatW
-        );
-        const statsPanel = {
-            x: statsRight - (statW * 3 + statGap * 2),
-            y: rect.y + rect.h * .13,
-            w: statW * 3 + statGap * 2,
-            h: rect.h * .74
-        };
-        this.#panel(statsPanel, {
-            role: 'live-top-stats',
-            fill: 'rgba(8,48,74,0.4)',
-            flatFill: 'rgba(8,48,74,0.56)',
-            stroke: 'rgba(245,254,255,0.34)',
-            edgeColor: 'rgba(245,254,255,0.38)',
-            tintColor: COLORS.DEEP_BLUE,
-            tintStrength: .045,
-            edgeStrength: .12,
-            shadowRadius: 0,
-            lineWidth: 1
-        });
-        [['시청자', displayedViewerCount(m.viewers), COLORS.DEEP_BLUE], ['참여도', `${Math.round(number(m.engagement))}%`, COLORS.AQUA], ['수익', `${integer(m.revenue)}원`, COLORS.POSITIVE]].forEach((item, i) => {
-            const x = statsPanel.x + i * (statW + statGap);
-            this.#label(item[0], x + statW / 2, statsPanel.y + statsPanel.h * .3, this.#size(UI.SMALL_FONT_WH), TOP_BAR_STAT_LABEL_COLOR, {
-                align: 'center', baseline: 'middle', weight: 800, maxWidth: statW * .92,
-                shadowBlur: 1.5, shadowColor: 'rgba(7,35,59,0.45)'
-            });
-            this.#label(item[1], x + statW / 2, statsPanel.y + statsPanel.h * .68, this.#size(UI.METRIC_FONT_WH), item[2], { align: 'center', baseline: 'middle', weight: 950, maxWidth: statW * .92 });
-        });
-    }
-
-    /** 우하 프로듀서 창에 후원 카드, 방송 지표와 여섯 감정 지시를 그립니다. @private */
-    #leftPanel() {
-        const c = this.context;
-        const rect = c.layout.left;
-        const m = c.snapshot?.metrics || {};
-        const titleRect = this.#usesLiveWindowLayout() && c.layout.producerTitleBar
-            ? c.layout.producerTitleBar
-            : rect;
-        const liveWindowLayout = this.#usesLiveWindowLayout();
-        if (!liveWindowLayout) {
-            this.#panel(rect, { fill: COLORS.GLASS_FILL, alpha: .92, tintStrength: .16 });
-        }
-        const producerTitleY = liveWindowLayout
-            ? (c.layout.producerWindowControls?.buttons?.[0]?.y ?? titleRect.y + titleRect.h * .53)
-            : rect.y + c.layout.panelPad * .68;
-        this.#label('프로듀서 콘솔', titleRect.x + c.layout.panelPad * .45, producerTitleY, this.#size(UI.SUBTITLE_FONT_WH), COLORS.INK, { baseline: 'middle', weight: 950 });
-        if (liveWindowLayout) {
-            this.#macWindowControls(c.layout.producerWindowControls);
-        }
-        this.#donation();
-        const rows = [
-            ['스트레스', m.stress, COLORS.NEGATIVE, false],
-            ['호감도', m.affection, COLORS.POSITIVE, false],
-            ['여론', m.opinion, COLORS.DEEP_BLUE, true],
-            ['참여도', m.engagement, COLORS.AQUA, false]
+        const { topBar: r, endButton, pixelScale: u, portrait } = c.layout;
+        const { metrics: m = {}, topic, elapsedSeconds } = c.snapshot || {};
+        const cy = r.y + r.h/2, mid = { baseline: 'middle', weight: 710 };
+        this.#glassStrip(r);
+        const pill = { x: r.x + 8*u, y: cy - 14*u, w: (portrait ? 55 : 68)*u, h: 28*u };
+        this.widgets.face(pill, 'red', 0, pill.h/2);
+        this.#drawContent({ shape: 'circle', x: pill.x + (portrait ? 12 : 15)*u, y: cy, radius: 3.9*u, fill: '#fff' });
+        this.#label('LIVE', pill.x + (portrait ? 20 : 25)*u, cy, (portrait ? 12.5 : 14.2)*u, '#fff', mid);
+        const x = r.x + (portrait ? 73 : 89)*u;
+        const title = topic?.title || '방송';
+        this.#label(title, x, cy - (portrait ? 9 : 0)*u, (portrait ? 15 : 18.5)*u, '#fff',
+            { ...mid, weight: 765, maxWidth: (portrait ? 93 : 122)*u });
+        this.widgets.icon('clock', portrait ? x + 7*u : r.x + 224*u, cy + (portrait ? 9 : 0)*u, (portrait ? 14 : 20)*u);
+        this.#label(clock(elapsedSeconds), portrait ? x + 19*u : r.x + 238*u, cy + (portrait ? 9 : 0)*u,
+            (portrait ? 12.8 : 16.5)*u, '#dbf9ff', { ...mid, weight: 615 });
+        const right = r.x + r.w;
+        const stats = [
+            ['audience', '시청자', displayedViewerCount(m.viewers) + '명', 192, -10],
+            ['won', '후원금', integer(m.revenue) + '원', 107, 10]
         ];
-        const metricRects = Array.isArray(c.layout.metricRects) && c.layout.metricRects.length === rows.length
-            ? c.layout.metricRects
-            : rows.map((_, index) => {
-                const area = c.layout.metricArea;
-                return { x: area.x, y: area.y + area.h / 4 * index, w: area.w, h: area.h / 4 };
+        for (const [symbol, name, value, offset, dy] of stats) {
+            const iconX = right - (portrait ? 86 : offset)*u;
+            const y = cy + (portrait ? dy*u : 0);
+            this.widgets.icon(symbol, iconX, y, (portrait ? 19 : 26)*u);
+            this.#label(value, iconX + (portrait ? 13 : 19)*u, y, (portrait ? 13.6 : 16.5)*u, '#fff',
+                { ...mid, weight: 730, maxWidth: (portrait ? 67 : name === '시청자' ? 49 : 81)*u });
+        }
+        if (portrait) {
+            this.widgets.face(endButton, 'white');
+            this.widgets.icon('stop', endButton.x + endButton.w/2, endButton.y + endButton.h/2, 28*u);
+        } else {
+            this.widgets.button(endButton, '방송 종료', {
+                icon: 'stop', size: 15.7*u, hover: clamp(c.endButton?.hoverValue, 0, 1),
+                disabled: c.endButton?.aeroDisabled && !c.tutorial?.active
             });
-        rows.forEach((row, index) => this.#meter(row[0], row[1], row[2], metricRects[index], row[3]));
-        c.donationButtons.forEach((button) => this.#button(button, button.aeroData?.label || '지시', COLORS.DARK_GLASS, COLORS.AQUA, COLORS.GLASS_WHITE, button.aeroDisabled));
+        }
     }
 
-    /** 활성 후원 또는 대기 카드를 그립니다. @private */
+    #glassStrip(r) {
+        this.#drawContent({
+            shape: 'roundRect', ...r, radius: 13*this.context.layout.pixelScale,
+            fill: vertical(r, [[0, 'rgba(37,83,113,.84)'], [.45, 'rgba(9,52,83,.83)'],
+                [.5, 'rgba(5,41,68,.84)'], [1, 'rgba(15,58,84,.78)']]),
+            stroke: 'rgba(226,252,255,.75)', lineWidth: Math.max(1, this.context.layout.pixelScale),
+            shadowBlur: 10, shadowColor: 'rgba(5,26,51,.42)'
+        });
+    }
+
+    #producer() {
+        const c = this.context;
+        const { pixelScale: u, producerFrame, metricRects, rowMetrics, portrait } = c.layout;
+        this.#glassStrip(producerFrame);
+        const m = c.snapshot?.metrics || {};
+        const data = [
+            ['스트레스', m.stress, '#fe5578', '#ffbecb'],
+            ['호감도', m.affection, '#9ee839', '#c8ffa4'],
+            ['여론', m.opinion, '#4dbeff', '#c5ebff'],
+            ['참여도', m.engagement, '#2cdcc8', '#9dfef4']
+        ];
+        data.forEach(([label, value, fill, ink], i) => {
+            const r = metricRects[i];
+            const v = Math.round(number(value));
+            const shown = i === 2 ? delta(v) : v + '%';
+            const y = r.y + 7*u;
+            const size = (portrait ? 12.2 : 14.8)*u;
+            this.#label(label, r.x, y, size, '#fff', { baseline: 'middle', weight: 615 });
+            this.#label(shown, r.x + r.w, y, size + (portrait ? 0 : 1.2)*u, ink,
+                { baseline: 'middle', align: 'right', weight: 770 });
+            this.widgets.bar({ x: r.x, y: r.y + (rowMetrics ? 20 : 21)*u, w: r.w, h: (portrait ? 6 : 7)*u },
+                i === 2 ? (v + 100) / 200 : v / 100, fill);
+        });
+    }
+
     #donation() {
         const c = this.context;
-        const d = c.snapshot?.activeDonation;
-        const rect = c.layout.donationCard;
-        this.#panel(rect, {
-            role: 'live-donation',
-            fill: d ? 'rgba(255,214,90,0.2)' : COLORS.GLASS_FILL_STRONG,
-            stroke: d ? COLORS.WARNING : COLORS.GLASS_BORDER,
-            edgeStrength: d ? .22 : .12,
-            lineWidth: d ? 1.7 : 1,
-            shadowRadius: 0
+        const preview = c.tutorial?.active && c.tutorial.target === 'producer';
+        const d = preview ? {
+            author: '시청자', amount: 5000, timeRemainingSeconds: c.timerMaximums.donation,
+            text: '오늘 방송 재밌어요! 다음 방송도 기다릴게요.'
+        } : c.snapshot?.activeDonation;
+        if (!d) return;
+        const { donationArea: card, pixelScale: u } = c.layout;
+        const left = card.x + 14*u, right = card.x + card.w - 14*u;
+        this.#drawContent({
+            shape: 'roundRect', ...card, radius: 13*u,
+            fill: vertical(card, [[0,'#fffef6'], [.43,'#fff7da'], [.6,'#ffdf8d'], [1,'#f8be58']]),
+            stroke: '#fff7dd', lineWidth: 1.5*u, shadowBlur: 15*u, shadowColor: '#52331188'
         });
-        if (!d) {
-            return;
+        const remaining = Math.max(0, number(d.timeRemainingSeconds));
+        const time = c.inputClassificationPending ? '응답 대기' : Math.ceil(remaining) + '초';
+        const mid = { baseline: 'middle', weight: 735 };
+        const y = card.y + 20*u;
+        this.widgets.icon('gift', left + 12*u, y, 27*u);
+        this.#label(d.author || d.viewer_id || '시청자', left + 33*u, y, 15.1*u, '#763303',
+            { ...mid, maxWidth: card.w - 228*u });
+        this.#label(integer(d.amount) + '원 후원', right - 85*u, y, 16.3*u, '#8c3911',
+            { ...mid, align: 'right', maxWidth: 99*u, weight: 815 });
+        this.#label(time, right, y, 14.5*u, remaining <= 5 ? '#b10933' : '#67410c', { ...mid, align: 'right' });
+        this.#wrapped(d.text, left, card.y + 39*u, card.w - 28*u, 15*u, '#412e19', 2, 'left', { weight: 600 });
+        this.widgets.bar({ x: left, y: card.y + 84*u, w: card.w - 28*u, h: 7*u },
+            remaining / c.timerMaximums.donation, remaining <= 5 ? '#ef2952' : '#e68601');
+        for (const button of c.donationButtons) {
+            this.widgets.button(this.#buttonRect(button), button.aeroData.label, {
+                icon: button.aeroData.id, stack: true, iconSize: 29*u,
+                size: 13.6*u, hover: clamp(button.hoverValue, 0, 1), disabled: !preview && button.aeroDisabled
+            });
         }
-        this.#label(`${text(d.author, 24)} · ${integer(d.amount)}원`, rect.x + rect.w * .07, rect.y + rect.h * .19, this.#size(UI.BODY_FONT_WH), COLORS.INK, { baseline: 'middle', weight: 950, maxWidth: rect.w * .86 });
-        this.#wrapped(d.text, rect.x + rect.w * .07, rect.y + rect.h * .34, rect.w * .86, this.#size(UI.BODY_FONT_WH), COLORS.INK, 2);
-        this.#timer({ x: rect.x + rect.w * .07, y: rect.y + rect.h * .81, w: rect.w * .86, h: Math.max(8, rect.h * .08) }, d.timeRemainingSeconds, c.timerMaximums.donation, COLORS.WARNING, '후원', COLORS.INK);
     }
 
-    /** 메인 창의 히로인 스튜디오와 대사를 그립니다. @private */
+    /** 방송실과 캐릭터를 화면 폭에 맞추고 대사를 그립니다. @private */
     #hero() {
         const c = this.context;
         const stage = c.layout.heroStage;
         const dialogue = c.layout.heroDialogue;
         const beat = c.snapshot?.currentBeat || {};
-        const activeDonation = c.snapshot?.activeDonation;
         const coreResponsePending = !!c.snapshot?.activeCoreChat;
         const activeExpression = c.heroResponseText
             ? (c.heroResponseExpression || beat.expression)
@@ -1168,101 +1014,67 @@ export class AeroLiveRenderer {
             src: heroRecord?.image?.src || heroRecord?.path || '',
             motion: { ...animationFrame.motion }
         };
-        const liveWindowLayout = this.#usesLiveWindowLayout();
-        if (liveWindowLayout) {
-            this.#panel(stage, {
-                role: 'live-stage',
-                fill: 'rgba(7,35,59,0.18)',
-                stroke: 'rgba(255,255,255,0.5)',
-                edgeColor: COLORS.GLASS_HIGHLIGHT,
-                tintColor: COLORS.AERO_PINK || COLORS.SKY_HAZE,
-                tintStrength: .04,
-                edgeStrength: .16,
-                alpha: .78,
-                shadowRadius: 0
-            });
-            this.#drawLiveStageBackground(stage);
-        } else {
-            this.#panel(c.layout.center, { fill: COLORS.GLASS_FILL, alpha: .89, tintColor: COLORS.AERO_PINK || COLORS.SKY_HAZE, tintStrength: .07 });
-            this.#drawContent({
-                shape: 'roundRect',
-                x: stage.x - 2, y: stage.y - 2, w: stage.w + 4, h: stage.h + 4,
-                radius: this.#radius() + 2,
-                fill: 'rgba(255,255,255,0.14)',
-                stroke: COLORS.AQUA,
-                lineWidth: 2,
-                shadowBlur: 5,
-                shadowColor: 'rgba(66,224,208,0.18)'
-            });
-            this.#drawContent({ shape: 'roundRect', ...stage, radius: this.#radius(), fill: heroImage ? COLORS.GLASS_WHITE : COLORS.DARK_GLASS });
-        }
-        const heroImageRect = liveWindowLayout
-            ? {
-                x: stage.x + stage.w * .19,
-                y: stage.y,
-                w: stage.w * .62,
-                h: stage.h
-            }
-            : stage;
+        this.#drawLiveStageBackground(stage);
+        const heroImageRect = c.layout.actor;
         if (heroImage) this.#imageUpperBody(heroImageRect, heroImage, animationFrame.motion);
-        else {
-            this.#drawContent({ shape: 'circle', x: stage.x + stage.w / 2, y: stage.y + stage.h * .49, radius: Math.min(stage.w, stage.h) * .22, fill: COLORS.AQUA, alpha: .45 });
-            this.#label('AERO', stage.x + stage.w / 2, stage.y + stage.h * .49, this.#size(UI.TITLE_FONT_WH), COLORS.GLASS_WHITE, { align: 'center', baseline: 'middle', weight: 950 });
-        }
+        else this.#label('카메라 연결 중', stage.x + stage.w/2, stage.y + stage.h/2, this.#size(2.8), '#fff',
+            { baseline: 'middle', align: 'center', shadowBlur: 6, shadowColor: '#083650' });
         this.#donationAlert(stage);
-        if (!liveWindowLayout) {
-            this.#drawContent({
-                shape: 'roundRect', ...stage, radius: this.#radius(), fill: false,
-                stroke: COLORS.GLASS_BORDER, lineWidth: 2
-            });
-            this.#drawContent({
-                shape: 'roundRect',
-                x: stage.x + stage.w * .08,
-                y: stage.y + stage.h - Math.max(4, stage.h * .012),
-                w: stage.w * .84,
-                h: Math.max(4, stage.h * .012),
-                radius: 999,
-                fill: {
-                    type: 'linear', x1: stage.x, y1: 0, x2: stage.x + stage.w, y2: 0,
-                    stops: [
-                        { offset: 0, color: COLORS.AQUA },
-                        { offset: .5, color: COLORS.GLASS_WHITE },
-                        { offset: 1, color: COLORS.AERO_PINK || '#FF86D7' }
-                    ]
-                },
-                alpha: .84,
-                shadowBlur: 2,
-                shadowColor: COLORS.AERO_PINK || '#FF86D7'
-            });
-        }
-        if (activeDonation) {
-            this.#timer({ x: stage.x + stage.w * .2, y: stage.y + stage.h * .91, w: stage.w * .6, h: Math.max(9, stage.h * .022) }, activeDonation.timeRemainingSeconds, c.timerMaximums.donation, COLORS.WARNING, '후원 디렉션');
-        }
-        this.#panel(dialogue, {
-            role: 'live-dialogue',
-            fill: 'rgba(7,35,59,0.3)',
-            contentTint: 'rgba(5,30,51,0.52)',
-            stroke: 'rgba(255,255,255,0.5)',
-            edgeColor: COLORS.GLASS_HIGHLIGHT,
-            edgeStrength: .14,
-            shadowRadius: 0,
-            lineWidth: 1.2
+        this.#dialogue(dialogue, beat, coreResponsePending);
+    }
+
+    #dialogue(rect, beat, core) {
+        const c = this.context, u = c.layout.pixelScale;
+        const { portrait, compact } = c.layout;
+        const offset = (portrait ? 16 : 23)*u;
+        this.#panel(rect, {
+            role: 'live-dialogue', contentOnly: true, alpha: 1,
+            fill: vertical(rect, [[0,'rgba(18,79,115,.8)'], [.47,'rgba(4,43,73,.86)'], [1,'rgba(0,37,60,.8)']]),
+            stroke: 'rgba(210,250,255,.84)', innerStroke: '#86c9d7', shadowRadius: 14, lineWidth: 1.3*u,
+            shadowColor: 'rgba(2,22,50,.44)', topSheenAlpha: .32
         });
-        if (c.heroResponseText || coreResponsePending) {
-            const responseLabel = c.heroResponseLabel || '실시간 답변';
-            this.#label(
-                coreResponsePending ? '핵심 채팅 대응 대기' : responseLabel,
-                dialogue.x + dialogue.w * .055,
-                dialogue.y + dialogue.h * .22,
-                this.#size(UI.SMALL_FONT_WH),
-                responseLabel === '채팅 답변' ? COLORS.AQUA : COLORS.WARNING,
-                { baseline: 'middle', weight: 900 }
-            );
+        const left = rect.x + offset, right = rect.x + rect.w - offset;
+        const top = rect.y + (portrait || compact ? 23 : 28)*u;
+        const title = core ? '채팅 관리' : '아쿠아';
+        const titleInk = core ? '#ffe38a' : '#85f7f4';
+        this.widgets.icon(core ? 'chat' : 'mic', left + 10*u, top, 24*u);
+        this.#label(title, left + 31*u, top, (portrait ? 17.2 : 19.6)*u, titleInk, { baseline: 'middle', weight: 705 });
+        if (!core && c.heroResponseText && c.heroResponseLabel) {
+            this.#label(c.heroResponseLabel, left + 103*u, top, 14.3*u, '#e2f7ff', { baseline: 'middle', weight: 540 });
         }
-        const dialogueText = coreResponsePending
-            ? '핵심 채팅을 확인한 뒤 강퇴, 삭제 또는 무시 중 대응 방식을 선택해 주세요.'
-            : c.heroResponseText || beat.heroText || '방송 시작을 준비하고 있어요.';
-        this.#wrapped(dialogueText, dialogue.x + dialogue.w * .055, dialogue.y + dialogue.h * .4, dialogue.w * .89, this.#size(UI.DIALOGUE_FONT_WH), COLORS.GLASS_WHITE, 3);
+        const total = Math.max(1, Math.min(5, number(beat.total, 5)));
+        const current = clamp(number(beat.index) + 1, 1, total);
+        this.#label((portrait ? '' : '방송 진행 ') + current + ' / ' + total, right - 102*u, top, 13.4*u, '#dbf2ff',
+            { baseline: 'middle', align: 'right', weight: 570 });
+        for (let i = 0; i < total; i++) {
+            const segment = { x: right - (total - i)*18*u, y: top - 3.6*u, w: 14.5*u, h: 7.2*u };
+            this.#drawContent({
+                ...segment, shape: 'roundRect', radius: 99,
+                fill: i < current ? vertical(segment, [[0,'#e9ffa4'],[.4,'#b3ee55'],[1,'#77bc17']]) : '#436a83',
+                stroke: i < current ? '#dcffa1' : '#6e93aa', lineWidth: Math.max(.6, .85*u)
+            });
+        }
+        const canChat = number(c.snapshot?.resources?.playerMessagesRemaining) > 0;
+        let message = c.heroResponseText || beat.heroText || '방송을 준비하고 있어요.';
+        if (core) {
+            if (c.inputClassificationPending) message = '보낸 채팅을 확인하고 있어요. 응답 시간은 잠시 멈춥니다.';
+            else if (c.selectedCoreChatId) message = '이 채팅에 어떻게 대응할까요? 강퇴, 삭제, 무시 중에서 골라 주세요.';
+            else message = canChat ? '강조된 메시지를 선택하거나 채팅으로 직접 답해 주세요.' : '채팅창에서 강조된 메시지를 선택해 주세요.';
+        }
+        const width = rect.w - 2*offset;
+        const weight = 570;
+        let size = (portrait ? 16.5 : compact ? 17.8 : 20)*u;
+        const wrap = () => this.#textLines(message, createFontString({ weight, sizePx: size, family: FONT_FAMILY }), width, 4);
+        let lines = wrap();
+        if (lines.length >= 4) {
+            size *= .88;
+            lines = wrap();
+        }
+        const available = rect.h - (top - rect.y) - (portrait ? 20 : 24)*u;
+        const spacing = Math.min(size * 1.35, available / Math.max(1, lines.length));
+        const y = top + 13*u + available*.5 - (lines.length - 1) * spacing*.5;
+        lines.forEach((line, i) => this.#label(line, left, y + i*spacing,
+            size, '#fff', { weight, baseline: 'middle', maxWidth: width, shadowBlur: 2*u, shadowColor: '#042c44' }));
     }
 
     /**
@@ -1413,8 +1225,8 @@ export class AeroLiveRenderer {
     #donationAlert(stage) {
         const c = this.context;
         const donation = c.snapshot?.activeDonation;
-        if (!donation || !stage) {
-            this.donationAlertEventKey = '';
+        if (!donation || !stage || c.earlyEndModalOpen) {
+            if (!donation) this.donationAlertEventKey = '';
             this.#hideDonationAlertDomGif();
             return;
         }
@@ -1442,23 +1254,16 @@ export class AeroLiveRenderer {
         const fadeIn = clamp(ageSeconds / .22, 0, 1);
         const fadeOut = clamp((DONATION_ALERT_SECONDS - ageSeconds) / .45, 0, 1);
         const alpha = fadeIn * fadeOut;
-        const card = {
-            x: stage.x + stage.w * .575,
-            y: stage.y + stage.h * .065 + (1 - fadeIn) * stage.h * .035,
-            w: Math.max(150, stage.w * .36),
-            h: Math.max(96, Math.min(stage.h * .38, stage.w * .28))
-        };
-        card.w = Math.min(card.w, stage.x + stage.w * .95 - card.x);
-        card.h = Math.min(card.h, stage.y + stage.h * .58 - card.y);
-        if (card.w <= 0 || card.h <= 0 || alpha <= 0) {
+        const { donationAlert, portrait, pixelScale: u } = c.layout;
+        const card = { ...donationAlert, y: donationAlert.y + (1 - fadeIn)*6*u };
+        if (alpha <= 0) {
             this.#hideDonationAlertDomGif();
             return;
         }
-
-        const graphicSize = Math.max(34, Math.min(card.w * .276, card.h * .468));
+        const graphicSize = Math.min(card.w*.85, card.h*(portrait ? .72 : .6));
         const graphic = {
             x: card.x + (card.w - graphicSize) / 2,
-            y: card.y + card.h * .08,
+            y: card.y,
             w: graphicSize,
             h: graphicSize
         };
@@ -1495,32 +1300,21 @@ export class AeroLiveRenderer {
             });
         }
 
-        const author = text(donation.author || donation.viewer_id || '시청자', 18) || '시청자';
-        const title = `${author}님이 ${integer(donation.amount)}원 후원!`;
-        this.#label(title, card.x + card.w / 2, card.y + card.h * .57, Math.min(this.#size(UI.SUBTITLE_FONT_WH) * .76, card.h * .17), COLORS.AQUA, {
-            align: 'center',
-            baseline: 'middle',
-            weight: 950,
-            maxWidth: card.w * .9,
-            alpha,
-            shadowBlur: 5,
-            shadowColor: 'rgba(3,8,17,0.82)'
+        const mid = {
+            align: 'center', baseline: 'middle', weight: 800, maxWidth: card.w, alpha,
+            shadowColor: '#051729', shadowBlur: 4*u
+        };
+        const cx = card.x + card.w/2;
+        const y = card.y + graphicSize;
+        const pill = { x: card.x, y, w: card.w, h: (portrait ? 26 : 52)*u };
+        this.#drawContent({
+            shape: 'roundRect', ...pill, radius: 12*u, fill: 'rgba(1,36,59,.79)',
+            stroke: 'rgba(253,252,212,.75)', lineWidth: u, alpha
         });
-        this.#wrapped(
-            text(donation.text, 96) || '후원해 주셔서 감사합니다!',
-            card.x + card.w * .075,
-            card.y + card.h * .7,
-            card.w * .85,
-            Math.min(this.#size(UI.SMALL_FONT_WH), card.h * .12),
-            COLORS.GLASS_WHITE,
-            2,
-            'center',
-            {
-                alpha,
-                shadowBlur: 5,
-                shadowColor: 'rgba(3,8,17,0.82)'
-            }
-        );
+        if (!portrait) this.#label(donation.author || donation.viewer_id || '시청자', cx, y + 14*u, 15*u, '#fff',
+            { ...mid, weight: 695 });
+        const caption = integer(donation.amount) + (portrait ? '원' : '원 후원');
+        this.#label(caption, cx, y + (portrait ? 13 : 35)*u, (portrait ? 14.8 : 19.4)*u, '#ffe875', mid);
     }
 
     /**
@@ -1601,255 +1395,146 @@ export class AeroLiveRenderer {
         };
     }
 
-    /**
-     * 예전 fullscreen 합성에서 현재 stage가 차지하던 원본 영역만 잘라 복원합니다.
-     * ocean wallpaper와 외곽 glass 창은 그대로 두고 studio 내부만 2D content로 그립니다.
-     * @param {{x:number,y:number,w:number,h:number}} stage - 현재 히로인 무대 영역입니다.
-     * @returns {boolean} 배경을 그렸는지 여부입니다.
-     * @private
-     */
+    /** 방송실 반대편 카메라를 여백 없이 맞추되 원본 비율을 보존합니다. */
     #drawLiveStageBackground(stage) {
-        const c = this.context;
-        const record = this.liveStageBackground;
-        const image = record?.ready ? record.image : null;
-        if (!image || !c || !stage) {
-            return false;
+        const image = this.liveStageBackground?.ready && this.liveStageBackground.image;
+        if (!image) {
+            this.#drawContent({ shape: 'rect', ...stage, fill: vertical(stage, [[0,'#387795'], [1,'#146778']]) });
+            return;
         }
-
-        const sourceW = Math.max(1, number(image.naturalWidth || image.width, 1920));
-        const sourceH = Math.max(1, number(image.naturalHeight || image.height, 1080));
-        const viewportW = Math.max(1, number(c.UIWW, c.WW));
-        const viewportH = Math.max(1, number(c.WH));
-        const sourceX = clamp((stage.x - number(c.UIOffsetX)) / viewportW, 0, 1) * sourceW;
-        const sourceY = clamp(stage.y / viewportH, 0, 1) * sourceH;
-        const sourceWidth = Math.max(1, Math.min(
-            sourceW - sourceX,
-            clamp(stage.w / viewportW, 0, 1) * sourceW
-        ));
-        const sourceHeight = Math.max(1, Math.min(
-            sourceH - sourceY,
-            clamp(stage.h / viewportH, 0, 1) * sourceH
-        ));
-        const inset = Math.max(2, Math.min(this.#radius() * .42, stage.h * .012));
-        const target = {
-            x: stage.x + inset,
-            y: stage.y + inset,
-            w: Math.max(1, stage.w - inset * 2),
-            h: Math.max(1, stage.h - inset * 2),
-            radius: Math.max(1, this.#radius() - inset)
-        };
+        const target = stage;
+        const scale = Math.max(target.w / image.naturalWidth, target.h / image.naturalHeight);
+        const sw = target.w / scale, sh = target.h / scale;
         this.#drawContent({
-            shape: 'image',
-            image,
-            sx: sourceX,
-            sy: sourceY,
-            sw: sourceWidth,
-            sh: sourceHeight,
-            ...target,
-            smoothing: true,
-            clipRect: target
-        });
-        this.#drawContent({
-            shape: 'roundRect',
-            ...target,
-            fill: 'rgba(5,30,51,0.07)',
-            stroke: 'rgba(255,255,255,0.28)',
-            lineWidth: 1
+            shape: 'image', image, sx: (image.naturalWidth - sw) / 2,
+            sy: (image.naturalHeight - sh) / 2, sw, sh, ...target,
+            smoothing: true
         });
         this.liveStageBackgroundRenderedThisFrame = true;
-        return true;
     }
 
-    /** 우상 창의 일반·핵심 채팅과 관리 버튼을 그립니다. @private */
     #chatPanel() {
         const c = this.context;
-        const rect = c.layout.right;
-        const resources = c.snapshot?.resources || {};
-        if (!this.#usesLiveWindowLayout()) {
-            this.#panel(rect, { fill: COLORS.GLASS_FILL, alpha: .92, tintStrength: .16 });
-        }
-        this.#label('실시간 채팅', rect.x + c.layout.panelPad, rect.y + c.layout.panelPad * .68, this.#size(UI.SUBTITLE_FONT_WH), COLORS.INK, { baseline: 'middle', weight: 950 });
-        this.#label(`남은 채팅 횟수 ${integer(resources.playerMessagesRemaining)}회`, rect.x + rect.w - c.layout.panelPad, rect.y + c.layout.panelPad * .68, this.#size(UI.SMALL_FONT_WH), COLORS.DEEP_BLUE, { align: 'right', baseline: 'middle', weight: 850 });
-        if (this.#usesLiveWindowLayout()) {
-            this.#macWindowControls(c.layout.chatWindowControls);
-        }
-        this.#chats();
-        c.coreButtons.forEach((button) => {
-            const id = button.aeroData?.id;
-            const label = id === 'kick' ? `강퇴 ${integer(resources.kicksRemaining)}` : button.aeroData?.label;
-            this.#button(button, label || '처리', COLORS.DARK_GLASS, CORE_COLORS[id] || COLORS.AQUA, COLORS.GLASS_WHITE, button.aeroDisabled);
-        });
-        if (c.tutorial?.active) {
-            this.#tutorialChatPreview(c.tutorial.target);
-        }
-        if (c.inputClassificationPending) {
-            const composer = c.layout.composer;
-            this.#label('AI 판정 중 · 활성 이벤트 타이머 일시정지', composer.x, composer.y - c.layout.gap * .42, this.#size(UI.SMALL_FONT_WH), COLORS.NEGATIVE, { baseline: 'bottom', weight: 800, maxWidth: composer.w });
-        }
-    }
-
-    /** 실제 방송 시작 전에도 안내 대상의 위치를 알 수 있도록 비상호작용 미리보기를 그립니다. @private */
-    #tutorialChatPreview(target) {
-        const c = this.context;
-        const scale = Math.max(1, number(c.layout?.pixelScale, 1));
-        const showComposer = target === 'composer' || target === 'chat-send';
-        const showChat = target === 'chat' || target === 'chat-send';
-        if (showComposer) {
-            const rect = c.layout.composer;
-            const nicknameW = Math.max(64 * scale, rect.w * .2);
-            const sendW = Math.max(58 * scale, rect.w * .16);
-            this.#drawContent({
-                shape: 'roundRect', ...rect, radius: Math.min(this.#radius() * .62, rect.h * .34),
-                fill: 'rgba(7,35,59,0.86)', stroke: 'rgba(245,254,255,0.38)', lineWidth: 1
-            });
-            this.#drawContent({
-                shape: 'roundRect', x: rect.x, y: rect.y, w: nicknameW, h: rect.h, radius: Math.min(this.#radius() * .62, rect.h * .34),
-                fill: 'rgba(66,224,208,0.22)'
-            });
-            this.#drawContent({
-                shape: 'roundRect', x: rect.x + rect.w - sendW, y: rect.y, w: sendW, h: rect.h, radius: Math.min(this.#radius() * .62, rect.h * .34),
-                fill: 'rgba(66,224,208,0.82)'
-            });
-            this.#label(c.playerName || '플레이어', rect.x + nicknameW * .5, rect.y + rect.h * .5, this.#size(UI.SMALL_FONT_WH), COLORS.AQUA, { align: 'center', baseline: 'middle', weight: 900, maxWidth: nicknameW * .82 });
-            this.#label('방송에 남길 채팅을 입력하세요', rect.x + nicknameW + rect.w * .035, rect.y + rect.h * .5, this.#size(UI.SMALL_FONT_WH), 'rgba(245,254,255,0.64)', { baseline: 'middle', weight: 700, maxWidth: rect.w - nicknameW - sendW - rect.w * .08 });
-            this.#label('전송', rect.x + rect.w - sendW * .5, rect.y + rect.h * .5, this.#size(UI.SMALL_FONT_WH), COLORS.INK, { align: 'center', baseline: 'middle', weight: 950, maxWidth: sendW * .8 });
-            if (!showChat) {
-                return;
-            }
-        }
-
-        const chatArea = c.layout.chatArea;
-        if (showChat) {
-            const row = {
-                x: chatArea.x + chatArea.w * .045,
-                y: chatArea.y + chatArea.h * .46,
-                w: chatArea.w * .91,
-                h: Math.max(34 * scale, chatArea.h * .11)
-            };
-            this.#drawContent({
-                shape: 'roundRect', ...row, radius: Math.max(5, row.h * .2),
-                fill: 'rgba(20,102,151,0.82)',
-                stroke: 'rgba(143,241,255,0.58)',
-                lineWidth: 1
-            });
-            this.#drawContent({ shape: 'roundRect', x: row.x + 5, y: row.y + row.h * .25, w: 5, h: row.h * .5, radius: 999, fill: COLORS.AQUA });
-            this.#label(c.playerName || '플레이어', row.x + row.w * .08, row.y + row.h * .5, this.#size(UI.SMALL_FONT_WH), COLORS.GLASS_WHITE, { baseline: 'middle', weight: 900, maxWidth: row.w * .28 });
-            this.#label('내가 전송한 채팅은 이곳에 표시됩니다.', row.x + row.w * .38, row.y + row.h * .5, this.#size(UI.SMALL_FONT_WH), COLORS.GLASS_WHITE, { baseline: 'middle', weight: 850, maxWidth: row.w * .55 });
-            return;
-        }
-
-        if (target === 'core') {
-            const row = {
-                x: chatArea.x + chatArea.w * .045,
-                y: chatArea.y + chatArea.h * .4,
-                w: chatArea.w * .91,
-                h: Math.max(34 * scale, chatArea.h * .11)
-            };
-            this.#drawContent({ shape: 'roundRect', ...row, radius: Math.max(5, row.h * .2), fill: 'rgba(196,141,20,0.82)', stroke: 'rgba(255,225,128,0.88)', lineWidth: 1.2 });
-            this.#label('CORE · 관리할 채팅', row.x + row.w * .055, row.y + row.h * .5, this.#size(UI.SMALL_FONT_WH), COLORS.INK, { baseline: 'middle', weight: 950, maxWidth: row.w * .86 });
-            c.layout.coreActionRects.forEach((rect, index) => {
-                const labels = ['강퇴', '삭제', '무시'];
-                this.#drawContent({ shape: 'roundRect', ...rect, radius: Math.max(5, rect.h * .22), fill: 'rgba(7,35,59,0.88)', stroke: 'rgba(245,254,255,0.26)', lineWidth: 1 });
-                this.#label(labels[index] || '관리', rect.x + rect.w * .5, rect.y + rect.h * .5, this.#size(UI.SMALL_FONT_WH), COLORS.GLASS_WHITE, { align: 'center', baseline: 'middle', weight: 900, maxWidth: rect.w * .85 });
-            });
-        }
-    }
-
-    /** 최근 일반·핵심 채팅을 같은 피드의 고정 행으로 그립니다. @private */
-    #chats() {
-        const c = this.context;
-        const rect = c.layout.chatArea;
-        const count = Math.max(1, Math.floor(number(UI.CHAT_VISIBLE_COUNT, 9)));
-        const chats = Array.isArray(c.snapshot?.chats) ? c.snapshot.chats : [];
-        const rows = Array.isArray(c.visibleChatRows)
-            ? c.visibleChatRows
-            : buildVisibleChatRows({
-                chats,
-                rect,
-                visibleCount: count,
-                preferredLineHeight: c.WH * UI.CHAT_LINE_HEIGHT_WH / 100
-            });
-        this.#drawContent({ shape: 'roundRect', ...rect, radius: this.#radius() * .7, fill: 'rgba(245,254,255,0.27)', stroke: COLORS.GLASS_BORDER, lineWidth: 1 });
-        if (!rows.length) {
-            return;
-        }
-        rows.forEach(({ chat = {}, rect: row }) => {
-            const core = chat.kind === 'core' || chat.source === 'core' || !!chat.coreChatId;
-            const coreId = chat.coreChatId || chat.id;
-            const activeCoreId = c.snapshot?.activeCoreChat?.id;
-            const coreActive = core && (chat.status === 'active' || (activeCoreId && coreId === activeCoreId));
-            const coreSelected = core && !!c.selectedCoreChatId && coreId === c.selectedCoreChatId;
-            const accent = core
-                ? COLORS.NEGATIVE
-                : chat.sentiment === 'positive'
-                    ? COLORS.POSITIVE
-                    : chat.sentiment === 'negative'
-                        ? COLORS.NEGATIVE
-                        : COLORS.NEUTRAL;
-            const player = chat.source === 'player' && chat.masked === true;
-            const rowFill = coreSelected
-                ? 'rgba(255,214,90,0.3)'
-                : coreActive
-                    ? 'rgba(255,107,120,0.22)'
-                    : player
-                        ? 'rgba(66,224,208,0.18)'
-                        : COLORS.GLASS_FILL_STRONG;
-            this.#drawContent({
-                shape: 'roundRect', ...row, radius: Math.max(4, row.h * .2),
-                fill: rowFill,
-                stroke: coreSelected ? COLORS.WARNING : coreActive ? COLORS.NEGATIVE : undefined,
-                lineWidth: coreSelected ? 2 : coreActive ? 1.35 : 0,
-                shadowBlur: coreSelected ? 4 : 0,
-                shadowColor: coreSelected ? COLORS.WARNING : undefined,
-                alpha: core && !coreActive && !coreSelected ? .66 : .9
-            });
-            this.#drawContent({ shape: 'roundRect', x: row.x + 5, y: row.y + row.h * .25, w: 5, h: row.h * .5, radius: 999, fill: accent });
-            const authorW = core ? Math.min(row.w * .39, 126) : Math.min(row.w * .31, 96);
-            const author = core
-                ? `CORE · ${chat.author || chat.viewer_id || 'viewer'}`
-                : (player
-                    ? (c.playerName || '플레이어')
-                    : chat.author || chat.viewer_id || 'viewer');
-            const textRight = row.x + row.w - 8;
-            this.#label(author, row.x + 15, row.y + row.h / 2, this.#size(UI.SMALL_FONT_WH), player ? COLORS.DEEP_BLUE : accent, { baseline: 'middle', weight: 900, maxWidth: authorW - 18 });
-            this.#label(chat.text, row.x + authorW, row.y + row.h / 2, this.#size(UI.SMALL_FONT_WH), COLORS.INK, { baseline: 'middle', weight: player || core ? 800 : 650, maxWidth: Math.max(20, textRight - (row.x + authorW)), clipRect: row });
-            if (coreActive) {
-                this.#inlineCoreTimer(row, chat.timeRemainingSeconds ?? c.snapshot?.activeCoreChat?.timeRemainingSeconds);
-            }
-        });
-    }
-
-    /** 핵심 채팅 행 하단 전체 폭에 텍스트 없는 카운트다운 바를 붙입니다. @private */
-    #inlineCoreTimer(row, remaining) {
-        const left = Math.max(0, number(remaining));
-        const maximum = Math.max(.001, number(this.context.timerMaximums?.core, left || 1));
-        const ratio = clamp(left / maximum, 0, 1);
-        const bar = {
-            x: row.x,
-            y: row.y + row.h - Math.max(4, row.h * .14),
-            w: row.w,
-            h: Math.max(4, row.h * .14)
-        };
+        const { chatTitleBar: r, freeChatCount: counter, pixelScale: u } = c.layout;
+        const { playerMessagesRemaining: left = 0 } = c.snapshot?.resources || {};
+        const cy = counter.y + counter.h/2;
+        // 실제 시청 화면처럼 채팅 글이 영상 위에 바로 올라오고 입력 도구만 고정됩니다.
         this.#drawContent({
-            shape: 'roundRect', ...bar, radius: 999,
-            fill: COLORS.DARK_GLASS,
-            alpha: .78,
-            clipRect: row
+            shape: 'roundRect', ...r, radius: 9*u,
+            fill: vertical(r, [[0,'rgba(4,39,60,.51)'], [1,'rgba(3,31,54,.75)']])
         });
-        if (ratio > 0) {
+        if (c.toastText && c.toastSecondsRemaining > 0) {
             this.#drawContent({
-                shape: 'roundRect',
-                x: bar.x,
-                y: bar.y,
-                w: Math.max(2, bar.w * ratio),
-                h: bar.h,
-                radius: 999,
-                fill: COLORS.NEGATIVE,
-                shadowBlur: 2,
-                shadowColor: COLORS.NEGATIVE,
-                clipRect: row
+                shape: 'roundRect', ...r, radius: 9*u,
+                fill: '#0b304c', stroke: '#ffe798', lineWidth: u
             });
+            this.widgets.icon('info', r.x + 20*u, cy, 23*u);
+            this.#label(c.toastText, r.x + 37*u, cy, 14.7*u, '#fff4c4',
+                { weight: 670, baseline: 'middle', maxWidth: r.w - 45*u });
+        } else {
+            this.#chatHeading(r, counter, left, cy);
         }
+        if (c.tutorial?.active) this.#tutorialChatPreview(c.tutorial.target);
+        else if (c.snapshot?.activeCoreChat && c.coreRow) {
+            this.#coreChat(c.snapshot.activeCoreChat, c.coreRow.rect, !!c.selectedCoreChatId);
+        }
+        if (c.selectedCoreChatId) this.#coreActions();
+    }
+
+    #chatHeading(r, counter, left, cy) {
+        const c = this.context, u = c.layout.pixelScale;
+        this.widgets.icon('chat', r.x + 22*u, cy, 24*u);
+        const title = c.inputClassificationPending ? '전송 중' : '실시간 채팅';
+        this.#label(title, r.x + 40*u, cy, 15.3*u, '#ecfcff',
+            { baseline: 'middle', weight: 695 });
+        const remaining = c.inputClassificationPending && c.snapshot?.activeDonation
+            ? '응답 시간 일시 정지' : '남은 채팅 ' + integer(left) + '회';
+        this.#label(remaining, counter.x + counter.w - 67*u, cy, 14*u,
+            '#f7ffff', { baseline: 'middle', align: 'right', weight: 620 });
+        for (let i = 0; i < 3; i++) {
+            const x = counter.x + counter.w - (2 - i)*16*u - 18*u;
+            const d = { x: x - 5.6*u, y: cy - 5.6*u, w: 11.2*u, h: 11.2*u };
+            this.#drawContent({
+                shape: 'circle', x, y: cy, radius: 5.6*u, lineWidth: Math.max(.7,u),
+                fill: vertical(d, i < left
+                    ? [[0,'#abf8ff'],[.48,'#2cbee1'],[.52,'#0969b1'],[1,'#1dc1e5']]
+                    : [[0,'#88acbd'],[1,'#e5f4fc']]),
+                stroke: i < left ? '#1167a1' : '#769eae'
+            });
+            if (i < left) this.#drawContent({ shape: 'circle', x: x - 1.2*u, y: cy - 2.6*u, radius: 1.45*u, fill: 'white' });
+        }
+    }
+
+    #coreActions(preview = false) {
+        const c = this.context, u = c.layout.pixelScale;
+        c.layout.coreActionRects.forEach((rect, index) => {
+            const button = c.coreButtons[index];
+            const label = rect.id === 'kick' ? '강퇴 ' + integer(c.snapshot.resources.kicksRemaining) + '회'
+                : button.aeroData.label;
+            this.widgets.button(rect, label, {
+                color: rect.id === 'kick' ? 'pink' : 'white', size: 15*u,
+                hover: clamp(button.hoverValue, 0, 1),
+                disabled: !preview && button.aeroDisabled
+            });
+        });
+    }
+
+    /** 안내 중에는 클릭 가능한 DOM을 숨긴 채 실제 목록과 같은 간격에 예시를 표시합니다. */
+    #tutorialChatPreview(target) {
+        const c = this.context, u = c.layout.pixelScale;
+        const { composer: box, chatExample, coreExample } = c.layout;
+        const field = { ...box, w: box.w * .8125 };
+        this.#drawContent({ shape: 'roundRect', ...field, radius: 8*u, fill: '#fff', stroke: '#6292af', lineWidth: u });
+        this.#label(c.playerName, field.x + 12*u, field.y + field.h/2, 13.5*u, '#075782',
+            { maxWidth: 74*u, weight: 690, baseline: 'middle' });
+        this.#label('채팅을 입력하세요', field.x + 90*u, field.y + field.h/2, 14*u, '#486c80',
+            { baseline: 'middle', weight: 490 });
+        this.widgets.button({ ...box, x: box.x + box.w * .83, w: box.w * .17 }, '전송', { color: 'blue', size: 14*u });
+        if (target === 'chat-send' || target === 'free-chat-count') {
+            this.#normalChat({ author: '시청자', text: '방송 시작했다!' }, { ...chatExample, h: 40*u });
+            this.#normalChat({ author: c.playerName, text: '아쿠아, 안녕!' },
+                { ...chatExample, y: chatExample.y + 46*u, h: 40*u });
+        }
+        if (target === 'core') {
+            this.#coreChat({ author: '시청자', text: '이런 식으로 계속 방송할 거야?', timeRemainingSeconds: 7 }, coreExample, true);
+            this.#coreActions(true);
+        }
+    }
+
+    #normalChat(chat, row) {
+        const u = this.context.layout.pixelScale;
+        const width = Math.min(row.w, 288*u);
+        this.#drawContent({
+            shape: 'roundRect', ...row, w: width, radius: 13*u,
+            fill: 'rgba(3,43,70,.87)', stroke: '#9ceeff', lineWidth: 1.3*u
+        });
+        this.#label(chat.author, row.x + 13*u, row.y + row.h/2, 15.8*u, '#9cffff',
+            { baseline: 'middle', weight: 720, maxWidth: width*.38 });
+        this.#label(chat.text, row.x + width*.45, row.y + row.h/2, 16.2*u, '#fff',
+            { baseline: 'middle', weight: 520, maxWidth: width*.5 });
+    }
+
+    #coreChat(chat, row, selected) {
+        const c = this.context, u = c.layout.pixelScale;
+        const block = { ...row, h: row.h - 2*u };
+        const colors = selected
+            ? [[0,'#fff7d4'],[1,'#ffe38d']]
+            : [[0,'#fff8f3'],[1,'#ffe4ce']];
+        this.#drawContent({
+            shape: 'roundRect', ...block, radius: 7*u,
+            fill: vertical(block, colors), stroke: selected ? '#c17a05' : '#d26028', lineWidth: 1.3*u
+        });
+        const left = row.x + 12*u;
+        const headerY = row.y + 16*u;
+        this.#label('핵심', left, headerY, 13*u, '#a23314', { baseline: 'middle', weight: 780 });
+        this.#label(chat.author || chat.viewer_id || '시청자', left + 35*u, headerY, 13.8*u, '#6b3815',
+            { baseline: 'middle', weight: 650, maxWidth: row.w * .55 });
+        this.#label(c.inputClassificationPending ? '전송 중' : selected ? '선택 해제' : '관리하기 ›', row.x + row.w - 12*u, headerY, 13.5*u, '#763009',
+            { align: 'right', baseline: 'middle', weight: 760 });
+        this.#wrapped(chat.text, left, row.y + 31*u, row.w - 24*u, 15*u, '#422413', 2, 'left', { weight: 650 });
+        const duration = Math.max(.001, number(c.timerMaximums?.core, 9));
+        const remaining = number(chat.timeRemainingSeconds ?? c.snapshot.activeCoreChat?.timeRemainingSeconds);
+        this.widgets.bar({ x: row.x, y: row.y + row.h - 7*u, w: row.w, h: 7*u }, remaining / duration, '#df3856');
     }
 
     /** 방송 결과 요약과 재시작 버튼을 그립니다. @private */
@@ -2031,9 +1716,6 @@ export class AeroLiveRenderer {
             return;
         }
         this.#drawTutorialVignette(tutorial.vignette);
-        if (tutorial.text?.opacity > .001) {
-            this.#drawTutorialText(tutorial.text, tutorial.canAdvance === true);
-        }
     }
 
     /** 포커스 중심만 투명하게 남기는 재사용 가능한 비네팅 캔버스를 준비합니다. @private */
@@ -2166,98 +1848,32 @@ export class AeroLiveRenderer {
         });
     }
 
-    /** 포커스 대상 가까이에 두꺼운 검정 유리 설명창을 배치합니다. @private */
-    #drawTutorialText(tutorialText, canAdvance) {
-        const c = this.context;
-        const target = tutorialText.targetRect || c.layout.right;
-        const pixelScale = Math.max(1, number(c.layout?.pixelScale, 1));
-        const cardW = clamp(c.UIWW * .275, 320 * pixelScale, 560 * pixelScale);
-        const cardH = clamp(c.WH * .175, 132 * pixelScale, 214 * pixelScale);
-        const gap = Math.max(12 * pixelScale, c.layout.panelPad * .8);
-        const minimumX = c.UIOffsetX + gap;
-        const maximumX = c.UIOffsetX + c.UIWW - cardW - gap;
-        const preferredX = number(target.x) + number(target.w) * .5 - cardW * .5;
-        const x = clamp(preferredX, minimumX, Math.max(minimumX, maximumX));
-        const aboveY = number(target.y) - cardH - gap;
-        const belowY = number(target.y) + number(target.h) + gap;
-        const y = aboveY >= gap
-            ? aboveY
-            : belowY + cardH <= c.WH - gap
-                ? belowY
-                : clamp(number(target.y) + number(target.h) * .1, gap, c.WH - cardH - gap);
-        const scale = clamp(number(tutorialText.scale, 1), .9, 1);
-        const opacity = clamp(number(tutorialText.opacity), 0, 1);
-        const rect = {
-            x: x + cardW * (1 - scale) * .5,
-            y: y + cardH * (1 - scale) * .5,
-            w: cardW * scale,
-            h: cardH * scale
-        };
-        const tutorialSession = this.#ensureTutorialGlassSession();
-        const previousContentLayer = this.contentLayer;
-        if (tutorialSession?.uiLayerId) {
-            this.contentLayer = tutorialSession.uiLayerId;
-        }
-        try {
-            this.#panel(rect, {
-                role: 'tutorial-text',
-                session: tutorialSession,
-                forceGlass: tutorialSession?.isGlassEnabled?.() === true,
-                fill: 'rgba(3,9,18,0.64)',
-                flatFill: 'rgba(3,9,18,0.88)',
-                contentTint: 'rgba(0,0,0,0.18)',
-                stroke: 'rgba(245,254,255,0.34)',
-                edgeColor: 'rgba(245,254,255,0.38)',
-                tintColor: 'rgba(0,0,0,1)',
-                tintStrength: .08,
-                edgeStrength: .18,
-                blur: GLASS_STYLE.BLUR * 1.8,
-                forceBlurRefresh: true,
-                shadowColor: 'rgba(0,0,0,0.62)',
-                shadowRadius: 14 * pixelScale,
-                lineWidth: Math.max(1.5, 1.5 * pixelScale),
-                alpha: opacity
-            });
-            const contentX = rect.x + rect.w * .075;
-            const contentW = rect.w * .85;
-            this.#label(tutorialText.title, contentX, rect.y + rect.h * .18, this.#size(UI.SUBTITLE_FONT_WH) * scale, COLORS.GLASS_WHITE, {
-                baseline: 'middle', weight: 950, maxWidth: contentW, alpha: opacity
-            });
-            this.#wrapped(tutorialText.text, contentX, rect.y + rect.h * .36, contentW, this.#size(UI.BODY_FONT_WH) * scale, COLORS.GLASS_WHITE, 4, 'left', {
-                weight: 800,
-                alpha: opacity,
-                shadowBlur: 2,
-                shadowColor: 'rgba(0,0,0,0.7)'
-            });
-            if (canAdvance) {
-                this.#label('클릭 · Space >>', rect.x + rect.w * .925, rect.y + rect.h * .87, this.#size(UI.SMALL_FONT_WH) * scale, 'rgba(245,254,255,0.72)', {
-                    align: 'right', baseline: 'middle', weight: 800, maxWidth: contentW, alpha: opacity
-                });
-            }
-        } finally {
-            this.contentLayer = previousContentLayer;
-        }
-    }
-
-    /** 조기 종료 확인 모달을 그립니다. @private */
+    /** 진행 화면의 글자가 확인창 안으로 비치지 않도록 별도 불투명 바탕을 놓습니다. */
     #modal() {
         const c = this.context;
-        this.#drawContent({ shape: 'rect', x: 0, y: 0, w: c.WW, h: c.WH, fill: 'rgba(8,39,61,0.56)', alpha: .78 });
-        const rect = c.layout.modal;
+        const { modal: rect, modalCancel, modalConfirm } = c.layout;
+        const u = rect.w / 492;
+        this.#drawContent({ shape: 'rect', x: 0, y: 0, w: c.WW, h: c.WH, fill: 'rgba(2,26,49,.62)' });
         this.#panel(rect, {
-            fill: COLORS.GLASS_FILL_STRONG,
-            stroke: COLORS.WARNING,
-            edgeColor: COLORS.WARNING,
-            shadowColor: COLORS.GLASS_SHADOW,
-            shadowRadius: 8,
-            contentOnly: true,
-            lineWidth: 2.5
+            contentOnly: true, alpha: 1,
+            fill: vertical(rect, [[0,'#e6faff'],[.3,'#faffff'],[.78,'#e0f3fc'],[1,'#c2e6f7']]),
+            stroke: '#fff', lineWidth: 1.5*u,
+            shadowColor: 'rgba(2,25,52,.48)', shadowRadius: 24*u
         });
-        this.#label('방송을 조기 종료할까요?', rect.x + rect.w / 2, rect.y + rect.h * .2, this.#size(UI.SUBTITLE_FONT_WH) * 1.15, COLORS.INK, { align: 'center', weight: 950 });
-        this.#wrapped('현재 기록으로 결과를 확정하고 진행 중인 이벤트를 종료합니다.', rect.x + rect.w * .12, rect.y + rect.h * .36, rect.w * .76, this.#size(UI.BODY_FONT_WH), COLORS.INK, 2, 'center');
-        this.#label('ESC 취소', rect.x + rect.w * .91, rect.y + rect.h * .075, this.#size(UI.SMALL_FONT_WH), COLORS.INK_MUTED, { align: 'right', weight: 750 });
-        this.#button(c.modalCancelButton, '계속 방송', COLORS.GLASS_FILL_STRONG, COLORS.DEEP_BLUE, COLORS.DEEP_BLUE);
-        this.#button(c.modalConfirmButton, '조기 종료', COLORS.NEGATIVE, COLORS.GLASS_BORDER, COLORS.GLASS_WHITE);
+        this.widgets.icon('stop', rect.x + 51*u, rect.y + 48*u, 43*u);
+        this.#label('방송을 조기 종료할까요?', rect.x + 84*u, rect.y + 48*u, 23.6*u, COLORS.INK, {
+            baseline: 'middle', weight: 760
+        });
+        this.#label('Esc 취소', rect.x + rect.w - 28*u, rect.y + 48*u, 13.6*u, '#45687b',
+            { align: 'right', baseline: 'middle', weight: 565 });
+        this.#wrapped('현재 기록으로 방송을 마칩니다. 남은 후원 기회를 잃고 일부 시청자가 부정적으로 돌아섭니다.',
+            rect.x + 35*u, rect.y + 85*u, rect.w - 70*u, 17*u, '#244865', 3, 'left', { weight: 530 });
+        this.widgets.button(modalCancel, '계속 방송', {
+            size: 16.5*u, hover: clamp(c.modalCancelButton?.hoverValue, 0, 1)
+        });
+        this.widgets.button(modalConfirm, '조기 종료', {
+            color: 'red', size: 16.5*u, hover: clamp(c.modalConfirmButton?.hoverValue, 0, 1)
+        });
     }
 
     /** 상태 안내 토스트를 그립니다. @private */
@@ -2268,12 +1884,9 @@ export class AeroLiveRenderer {
         const toastText = this.#displayText(c.toastText, 500);
         const width = Math.min(c.UIWW * .66, Math.max(260, measureText(toastText, font) + 54));
         const height = Math.max(42, c.WH * .062);
-        const liveY = c.layout?.heroDialogue
-            ? c.layout.heroDialogue.y - height - c.layout.gap * .6
-            : c.WH * .84;
         const rect = {
             x: c.UIOffsetX + (c.UIWW - width) / 2,
-            y: c.mode === 'live' ? liveY : c.WH * .89,
+            y: c.WH * .89,
             w: width,
             h: height
         };
@@ -2318,73 +1931,6 @@ export class AeroLiveRenderer {
         }
     }
 
-    /** 가독성 높은 수평 카운트다운을 그립니다. @private */
-    #timer(rect, remaining, maximum, color, label, labelColor = COLORS.GLASS_WHITE) {
-        const left = Math.max(0, number(remaining));
-        const max = Math.max(.001, number(maximum, left || 1));
-        const ratio = clamp(left / max, 0, 1);
-        this.#drawContent({
-            shape: 'roundRect', ...rect, radius: 999,
-            fill: COLORS.DARK_GLASS_SOFT, stroke: 'rgba(255,255,255,0.34)', lineWidth: 1, alpha: .72
-        });
-        if (ratio > 0) {
-            const fillW = Math.max(rect.h, rect.w * ratio);
-            this.#drawContent({
-                shape: 'roundRect', x: rect.x, y: rect.y, w: fillW, h: rect.h, radius: 999,
-                fill: color, shadowBlur: 3, shadowColor: color
-            });
-            this.#drawContent({
-                shape: 'roundRect', x: rect.x + 1, y: rect.y + 1, w: Math.max(1, fillW - 2), h: Math.max(1, rect.h * .3), radius: 999,
-                fill: COLORS.GLASS_WHITE, alpha: .4
-            });
-        }
-        this.#label(`${label} · ${Math.ceil(left)}초${this.context.inputClassificationPending ? ' · PAUSE' : ''}`, rect.x + rect.w, rect.y - Math.max(5, rect.h * .55), this.#size(UI.SMALL_FONT_WH), labelColor, { align: 'right', baseline: 'bottom', weight: 900, maxWidth: rect.w });
-    }
-
-    /** 우상단에 광택과 그림자가 있는 macOS형 빨강·노랑·초록 창 컨트롤을 그립니다. @private */
-    #macWindowControls(layout, closeButton = null) {
-        if (!layout || !Array.isArray(layout.buttons)) return;
-        const styles = {
-            red: { top: '#FFD0CC', middle: '#FF857E', lower: '#FF5750', bottom: '#C92824', shadow: 'rgba(202,39,35,0.3)' },
-            yellow: { top: '#FFF3BF', middle: '#FFE17A', lower: '#FFB927', bottom: '#D68E06', shadow: 'rgba(191,130,7,0.27)' },
-            green: { top: '#C7F8D0', middle: '#79E992', lower: '#27C840', bottom: '#138F2A', shadow: 'rgba(20,145,45,0.27)' }
-        };
-        const closeHover = closeButton?.visible && !closeButton.aeroDisabled
-            ? clamp(closeButton.hoverValue, 0, 1)
-            : 0;
-        for (const control of layout.buttons) {
-            const style = styles[control.color] || styles.green;
-            const hover = control.id === 'close' ? closeHover : 0;
-            const radius = Math.max(2, number(control.radius, 5) * (1 + hover * .08));
-            this.#drawContent({
-                shape: 'circle',
-                x: control.x,
-                y: control.y,
-                radius,
-                fill: {
-                    type: 'radial',
-                    x0: control.x - radius * .28,
-                    y0: control.y - radius * .34,
-                    r0: 0,
-                    x1: control.x - radius * .28,
-                    y1: control.y - radius * .34,
-                    r1: radius * 1.46,
-                    fallback: style.middle,
-                    stops: [
-                        { offset: 0, color: style.top },
-                        { offset: .34, color: style.middle },
-                        { offset: .72, color: style.lower },
-                        { offset: 1, color: style.bottom }
-                    ]
-                },
-                stroke: hover > 0 ? COLORS.GLASS_WHITE : 'rgba(74,55,48,0.34)',
-                lineWidth: Math.max(1, radius * .08),
-                shadowBlur: radius * (.24 + hover * .22),
-                shadowColor: style.shadow
-            });
-        }
-    }
-
     /** 풀링 버튼 상태를 사용자 정의 Canvas 버튼으로 그립니다. @private */
     #button(button, label, fill, stroke, textColor, disabled = false) {
         if (!button?.visible) return;
@@ -2419,11 +1965,6 @@ export class AeroLiveRenderer {
             });
         }
         this.#label(label, rect.x + rect.w / 2, rect.y + rect.h / 2, Math.min(this.#size(UI.BODY_FONT_WH), rect.h * .34), textColor, { align: 'center', baseline: 'middle', weight: 900, maxWidth: rect.w * .9, alpha: disabled ? .55 : 1 });
-    }
-
-    /** wallpaper 준비 상태와 무관하게 방송 창 좌표계를 쓰는지 반환합니다. @private */
-    #usesLiveWindowLayout() {
-        return this.context?.mode === 'live';
     }
 
     /** 유리 패널을 그립니다. @private */
@@ -2517,13 +2058,7 @@ export class AeroLiveRenderer {
 
     /** 모델 템플릿을 로컬 닉네임으로 치환하고 이전 UI 용어를 사용자 표현으로 정리합니다. @private */
     #displayText(value, maxChars = 600) {
-        const playerName = text(this.context?.playerName || '플레이어', 24) || '플레이어';
-        return text(
-            resolveAeroLivePlayerNameTemplate(value, playerName),
-            maxChars
-        )
-            .replace(/가면 계정/gu, playerName)
-            .replace(/위장 채팅/gu, '플레이어 채팅');
+        return broadcastText(value, this.context?.playerName, maxChars);
     }
 
     /** 한 줄 Canvas 텍스트를 폭에 맞춰 그립니다. @private */
@@ -2541,11 +2076,22 @@ export class AeroLiveRenderer {
         });
     }
 
-    /** 여러 줄 Canvas 텍스트를 문자 단위로 감싸 그립니다. @private */
+    /** 같은 대사와 채팅을 프레임마다 재측정하지 않도록 현재 씬의 최근 줄바꿈만 보관합니다. */
+    #textLines(value, font, width, maxLines) {
+        const shown = this.#displayText(value, 600);
+        const key = [font, width, maxLines, shown].join('|');
+        if (this.textRows.has(key)) return this.textRows.get(key);
+        const lines = wrapBroadcastText(shown, width, maxLines, str => measureText(str, font));
+        if (this.textRows.size >= 128) this.textRows.delete(this.textRows.keys().next().value);
+        this.textRows.set(key, lines);
+        return lines;
+    }
+
+    /** 여러 줄 Canvas 텍스트를 어절 단위로 감싸 그립니다. @private */
     #wrapped(value, x, y, width, size, color, maxLines = 3, align = 'left', options = {}) {
         const weight = options.weight || 750;
         const font = createFontString({ weight, sizePx: size, family: FONT_FAMILY });
-        const lines = wrapTextByCharacters(this.#displayText(value, 600), { maxWidth: width, maxLines, measureWidth: (candidate) => measureText(candidate, font) });
+        const lines = this.#textLines(value, font, width, maxLines);
         lines.forEach((line, index) => this.#label(line, align === 'center' ? x + width / 2 : x, y + index * size * 1.28, size, color, {
             align,
             weight,
@@ -2617,6 +2163,8 @@ export class AeroLiveRenderer {
 
     /** 현재 화면 비율의 공통 패널 반경을 반환합니다. @private */
     #radius() {
-        return Math.max(8, this.context.WH * UI.PANEL_RADIUS_WH / 100);
+        return this.context.mode === 'live'
+            ? Math.max(5, this.context.layout.pixelScale * 14)
+            : Math.max(8, this.context.WH * UI.PANEL_RADIUS_WH / 100);
     }
 }

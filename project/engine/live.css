@@ -1,0 +1,327 @@
+.aero-live-composer, .aero-live-controls {
+    position: absolute;
+    z-index: 2;
+    box-sizing: border-box;
+    font-family: 'Pretendard Variable', 'Malgun Gothic', sans-serif;
+    color-scheme: light;
+}
+.aero-live-composer {
+    display: none;
+    container-type: size;
+    grid-template-columns: minmax(0, 1fr) 17%;
+    gap: 1.75%;
+    align-items: stretch;
+    pointer-events: auto;
+}
+.aero-live-composer .aero-live-speaker {
+    z-index: 1;
+    align-self: center;
+    justify-self: start;
+    display: block;
+    box-sizing: border-box;
+    max-width: 23%;
+    margin-left: 1.8%;
+    padding: .27em .64em;
+    grid-area: 1 / 1;
+    border-radius: 1.1em;
+    text-align: center;
+    background: linear-gradient(#ebfaff, #c9edf9);
+    box-shadow: inset 0 0 0 1px #7ab8d6;
+    color: #065989;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 31.5cqh;
+    font-weight: 685;
+    pointer-events: none;
+}
+.aero-live-composer input, .aero-live-composer button {
+    box-sizing: border-box;
+    min-height: 0;
+    width: 100%;
+    min-width: 0;
+    border-radius: 18cqh;
+    font: 550 35cqh/1.2 'Pretendard Variable', sans-serif;
+    appearance: none;
+    -webkit-tap-highlight-color: transparent;
+}
+.aero-live-composer input {
+    grid-area: 1 / 1;
+    padding: 0 3% 0 26%;
+    border: 1px solid #719eb5;
+    color: #113a54;
+    background: linear-gradient(#f4faff, #ffffff);
+    box-shadow: inset 0 2px 3px #16456732, 0 1px #fff;
+    outline: none;
+    cursor: text;
+}
+.aero-live-composer input::placeholder { color: #527589; opacity: 1; }
+.aero-live-composer input:focus {
+    border-color: #0467a1;
+    box-shadow: inset 0 1px 2px #275c7547, 0 0 0 2px #44c6fc8f, 0 0 9px #12bdf570;
+}
+.aero-live-composer button {
+    grid-area: 1 / 2;
+    border: 1px solid #005a89;
+    color: white;
+    background: radial-gradient(ellipse 60% 66% at 50% 100%, #20d8eaa6, transparent),
+        linear-gradient(#55cce7, #1186bb 46%, #00649d 50%, #0089bb);
+    text-shadow: 0 1px 1px #03324f;
+    font-weight: 720;
+    padding: 0;
+    cursor: inherit;
+    touch-action: manipulation;
+    box-shadow: inset 0 1px 2px #ffffffe0, inset 0 -1px #a6fbff7a, 0 2px 2px #02487044;
+}
+.aero-live-composer button:hover:not(:disabled) { filter: brightness(1.13); }
+.aero-live-composer button:active:not(:disabled) { box-shadow: inset 0 3px 8px #073662ba; }
+.aero-live-composer input:disabled {
+    background: #eaf4f8;
+    color: #355467;
+    cursor: inherit;
+}
+.aero-live-composer button:disabled {
+    background: linear-gradient(#eaf6fb, #bfd5df);
+    color: #416581;
+    text-shadow: none;
+    box-shadow: inset 0 1px #fff;
+    border-color: #8eaabd;
+}
+.aero-live-composer[aria-busy=true] button {
+    background: linear-gradient(#e8fbff, #b1f5fb);
+    color: #064563;
+    font-size: 32cqh;
+    border-color: #1791a3;
+}
+.aero-live-controls { inset: 0; pointer-events: none; }
+.aero-live-controls > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+.aero-live-controls button {
+    box-sizing: border-box;
+    position: absolute;
+    padding: 0;
+    border: none;
+    border-radius: min(1vw, 1.54vh);
+    background: transparent;
+    cursor: inherit;
+    pointer-events: auto;
+    touch-action: manipulation;
+    appearance: none;
+    -webkit-tap-highlight-color: transparent;
+}
+.aero-live-controls button:active { background: #00498632; }
+.aero-live-controls button:focus-visible, .aero-live-composer button:focus-visible {
+    outline: 2px solid #052f5e;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px #fff;
+}
+
+/* 영상 위의 실시간 채팅. 불필요한 흰 패널 없이 실제 문장 길이만큼만 유리를 그립니다. */
+.aero-feed {
+    position: absolute;
+    z-index: 2;
+    pointer-events: auto;
+    font: 550 16px/1.4 'Pretendard Variable', 'Malgun Gothic', sans-serif;
+    text-align: left;
+    letter-spacing: -.013em;
+    -webkit-user-select: none;
+    user-select: none;
+}
+.aero-feed.obscured { opacity: .33; pointer-events: none; }
+.aero-scroll {
+    width: 100%;
+    height: 100%;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+    -webkit-mask-image: linear-gradient(transparent, #000 13%);
+    mask-image: linear-gradient(transparent, #000 13%);
+}
+.aero-scroll:hover, .aero-scroll:focus-visible {
+    scrollbar-color: #ffffffb8 #0c385647;
+    mask-image: linear-gradient(transparent, #000 5%);
+}
+.aero-scroll:focus-visible {
+    outline: 2px solid #a5f9ff;
+    outline-offset: -2px;
+    border-radius: .65em;
+}
+.aero-feed ol {
+    margin: 0;
+    padding: 1.2em 5px 0 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: flex-start;
+    gap: .34em;
+    box-sizing: border-box;
+    min-height: 100%;
+}
+.aero-feed li {
+    box-sizing: border-box;
+    flex: none;
+    max-width: 100%;
+    padding: .37em .8em;
+    overflow-wrap: anywhere;
+    word-break: keep-all;
+    color: white;
+    text-shadow: 0 1px 2px #021629aa;
+    background: linear-gradient(100deg, #06273dd6, #081a31b5);
+    box-shadow: inset 0 1px #f6ffff38, 0 2px 4px #05223c26;
+    border-radius: .82em;
+}
+.aero-feed li.mine {
+    background: linear-gradient(100deg, #005980f5, #084965cf);
+    box-shadow: inset 0 0 0 1.5px #5cf0ff, inset 0 2px 5px #36daff9c;
+}
+.aero-feed li b { font-weight: 740; margin-right: .32em; }
+.aero-feed button {
+    position: absolute;
+    left: 50%;
+    bottom: .3em;
+    transform: translateX(-50%);
+    background: linear-gradient(#6bd5ed, #0780b0 46%, #00659d 52%, #008ab5);
+    color: #fff;
+    font: 710 .9em/1.3 'Pretendard Variable', sans-serif;
+    padding: .53em 1em;
+    border: 1px solid #dfffff;
+    box-shadow: inset 0 1px 2px #fff8, 0 2px 8px #06172c75;
+    text-shadow: 0 1px #002953;
+    cursor: inherit;
+    border-radius: 3em;
+    touch-action: manipulation;
+    white-space: nowrap;
+}
+.aero-live-composer {
+    padding: 0;
+    border-radius: clamp(6px, .75em, 18px);
+    box-shadow: 0 3px 8px #092e4942;
+}
+.aero-live-composer input {
+    background: linear-gradient(#fcffffed, #d7f6ffef);
+    font-size: 34cqh;
+    font-weight: 540;
+    border-color: #f8ffff;
+    padding-left: 25%;
+}
+.aero-live-composer .aero-live-speaker { font-size: 29cqh; }
+.aero-live-controls .aero-expand {
+    border-radius: 23%;
+    border: 1px solid #d5f7ff;
+    box-shadow: inset 0 2px 5px #e8fdffa8, 0 2px 4px #07283d4a;
+    background: linear-gradient(#eaffffff,#c5e7f4 47%,#98cce7 51%,#dcf9ff);
+    color: #083d5e;
+}
+.aero-expand::before {
+    content: '';
+    position: absolute;
+    inset: 26%;
+    border: 2px solid;
+    border-radius: 16%;
+    clip-path: polygon(0 0,38% 0,38% 38%,62% 38%,62% 0,100% 0,100% 38%,62% 38%,62% 62%,100% 62%,100% 100%,62% 100%,62% 62%,38% 62%,38% 100%,0 100%,0 62%,38% 62%,38% 38%,0 38%);
+}
+.aero-expand[aria-pressed=true]::before { inset: 32%; box-shadow: 0 0 0 4px; }
+.aero-expand:hover { filter: brightness(1.09); }
+@media (pointer: coarse) {
+    .aero-live-composer input { font-size: max(16px, 34cqh); }
+    .aero-scroll { scrollbar-width: none; }
+}
+
+.aero-coach-card {
+    position: absolute;
+    z-index: 4;
+    box-sizing: border-box;
+    container-type: inline-size;
+    text-align: left;
+    color-scheme: light;
+    color: #112e49;
+    background: radial-gradient(ellipse 100% 43% at 12% -14%, #fff, #fff6 73%, transparent 74%),
+        linear-gradient(164deg, #f9fffff5, #d7f4fff5 54%, #a6dff8f2);
+    border: 1px solid #fff;
+    border-radius: clamp(11px, 1.1vw, 20px);
+    box-shadow: inset 0 2px 4px #fff, inset 0 -4px 7px #4cabd94f, 0 0 0 1px #255679ae,
+        0 6px 32px #00182da1;
+    backdrop-filter: blur(24px);
+    font-family: 'Pretendard Variable', 'Malgun Gothic', sans-serif;
+    pointer-events: auto;
+    user-select: none;
+    touch-action: manipulation;
+}
+.aero-coach-head, .aero-coach-footer {
+    display: flex;
+    align-items: center;
+    gap: 2.35cqw;
+    margin: 0 5.7cqw;
+}
+.aero-coach-head { padding-top: 4.45cqw; }
+.aero-coach-symbol {
+    width: 8.5cqw;
+    height: 8.5cqw;
+    background: url('../asset/image/aero_live/broadcast.svg') 66.66667% 0 / 400% 400%;
+}
+.aero-coach-card[data-step="1"] .aero-coach-symbol { background-position: 66.66667% 100%; }
+.aero-coach-card[data-step="2"] .aero-coach-symbol { background-position: 100% 0; }
+.aero-coach-card[data-step="3"] .aero-coach-symbol { background-position: 0 33.33333%; }
+.aero-coach-title {
+    margin: 0;
+    font-size: 5.1cqw;
+    letter-spacing: -.03em;
+    line-height: 1.25;
+    font-weight: 780;
+    text-shadow: 0 1px white;
+}
+.aero-coach-progress {
+    margin-left: auto;
+    font-size: 3.6cqw;
+    font-variant-numeric: tabular-nums;
+    color: #174d73;
+    font-weight: 690;
+}
+.aero-coach-message {
+    margin: 2.8cqw 5.9cqw 4.2cqw;
+    min-height: 17cqw;
+    font-size: 4cqw;
+    line-height: 1.43;
+    font-weight: 555;
+    letter-spacing: -.016em;
+    word-break: keep-all;
+    text-wrap: pretty;
+    overflow-wrap: anywhere;
+}
+.aero-coach-footer { padding-bottom: 4.8cqw; }
+.aero-coach-card button {
+    padding: 0 3cqw;
+    border: 1px solid transparent;
+    border-radius: 2.1cqw;
+    height: 10.1cqw;
+    min-height: min(39px,12cqw);
+    font: 700 3.95cqw 'Pretendard Variable', sans-serif;
+    cursor: inherit;
+    appearance: none;
+    touch-action: manipulation;
+}
+.aero-coach-card button:focus-visible { outline: 2px solid #063152; outline-offset: 2px; }
+.aero-coach-skip { color: #245372; background: none; }
+.aero-coach-skip:hover { background: #ffffff87; }
+.aero-coach-card .aero-coach-next {
+    margin-left: auto;
+    width: 32cqw;
+    color: #fff;
+    text-shadow: 0 1px 2px #083658;
+    border-color: #00608e;
+    background: radial-gradient(ellipse 70% 76% at 50% 114%, #66faffbf, transparent),
+        linear-gradient(#5bd1f3,#137eaf 46%,#005e96 52%,#0598bf);
+    box-shadow: inset 0 2px 3px #fffd, 0 2px 4px #24567a5e;
+}
+.aero-coach-next::after { content: '  ›'; font-size: 1.15em; }
+.aero-coach-next:hover { filter: brightness(1.1); }
+.aero-coach-next:active { filter: brightness(.94); }

@@ -23,6 +23,8 @@ export class ScreenHandler {
         this.uiWidth = 1;
         this.uiOffsetX = 0;
         this.viewportMode = 'native16by9';
+        // 방송 중에만 가로·세로 전체 뷰포트를 사용합니다. 다른 씬의 16:9 좌표는 유지합니다.
+        this.fillViewport = false;
         this.cssWidth = 1;
         this.cssHeight = 1;
         this.cssLeft = 0;
@@ -41,7 +43,11 @@ export class ScreenHandler {
         const viewportHeight = Math.max(1, window.innerHeight);
         const renderRatio = this.width / this.height;
         const viewportRatio = viewportWidth / viewportHeight;
-        if (viewportRatio > renderRatio) {
+        if (this.fillViewport) {
+            this.cssWidth = viewportWidth;
+            this.cssHeight = viewportHeight;
+            this.cssLeft = this.cssTop = 0;
+        } else if (viewportRatio > renderRatio) {
             this.cssHeight = viewportHeight;
             this.cssWidth = this.cssHeight * renderRatio;
             this.cssTop = 0;
@@ -82,7 +88,9 @@ export class ScreenHandler {
         let baseWidth = sourceWidth;
         let baseHeight = sourceHeight;
         let viewportMode = 'native16by9';
-        if (sourceRatio < ratio) {
+        if (this.fillViewport) {
+            viewportMode = 'broadcast';
+        } else if (sourceRatio < ratio) {
             baseHeight = baseWidth / ratio;
             viewportMode = 'letterboxTall';
         } else if (sourceRatio > ratio) {
@@ -98,7 +106,7 @@ export class ScreenHandler {
         );
         const nextWidth = Math.max(1, Math.floor(nextBaseWidth * targetLimitScale * renderScale));
         const nextHeight = Math.max(1, Math.floor(nextBaseHeight * targetLimitScale * renderScale));
-        const nextUiWidth = Math.floor(clampNumber(nextWidth, 1, nextHeight * ratio));
+        const nextUiWidth = this.fillViewport ? nextWidth : Math.floor(clampNumber(nextWidth, 1, nextHeight * ratio));
         const nextUiOffsetX = (nextWidth - nextUiWidth) / 2;
         const changed = this.baseWidth !== nextBaseWidth
             || this.baseHeight !== nextBaseHeight

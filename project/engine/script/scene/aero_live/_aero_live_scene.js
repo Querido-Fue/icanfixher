@@ -1,6 +1,6 @@
 import { BaseScene } from 'scene/_base_scene.js';
 import { getData } from 'data/data_handler.js';
-import { getUIOffsetX, getUIWW, getWH, getWW } from 'display/display_system.js';
+import { getDisplaySystem, getScaleRatio, getUIOffsetX, getUIWW, getWH, getWW } from 'display/display_system.js';
 import { getDelta } from 'engine/time_handler.js';
 import { getKeyboardCodeInput, getMouseInput, isMousePressing } from 'input/input_system.js';
 import { UIPool, releaseUIItem } from 'ui/_ui_pool.js';
@@ -15,7 +15,11 @@ import {
 import { AeroLiveCampaign } from './_aero_live_campaign.mjs';
 import { AeroLiveRuntime } from './_aero_live_runtime.mjs';
 import { AeroLiveAiService } from './_aero_live_ai_service.js';
-import { buildVisibleChatRows } from './_aero_live_chat_layout.mjs';
+import { pinnedChatRow } from './_aero_live_chat_layout.mjs';
+import { createBroadcastLayout } from './_aero_live_broadcast_layout.mjs';
+import { AeroLiveTutorialCard } from './_aero_live_tutorial_card.js';
+import { AeroLiveChatFeed } from './_aero_live_chat_feed.js';
+import { AeroLiveControls } from './_aero_live_controls.js';
 import { AeroLiveDomComposer } from './_aero_live_dom_composer.js';
 import { AeroLiveTopicPicker } from './_aero_live_topic_picker.js';
 import { AeroLiveNicknameComposer } from './_aero_live_nickname_composer.js';
@@ -144,42 +148,6 @@ function copyRect(rect) {
 }
 
 /**
- * 우상단에 배치할 macOS형 창 컨트롤 좌표를 만듭니다.
- * @param {{x:number,y:number,w:number,h:number}} frame - 배경 에셋의 창 프레임입니다.
- * @param {number} contentTop - 제목 표시줄 바로 아래 콘텐츠의 y 좌표입니다.
- * @param {number} viewportHeight - 현재 논리 화면 높이입니다.
- * @returns {{buttons:Array<object>}} 빨강·노랑·초록 세 버튼입니다.
- */
-function createMacWindowControls(frame, contentTop, viewportHeight) {
-    const titleHeight = Math.max(1, finiteNumber(contentTop, frame.y) - frame.y);
-    const radius = Math.max(
-        5,
-        Math.min(viewportHeight * 0.021, titleHeight * 0.32)
-    );
-    const gap = radius * 0.45;
-    const step = radius * 2 + gap;
-    const rightInset = Math.max(radius * 0.8, frame.w * 0.009);
-    const greenX = frame.x + frame.w - rightInset - radius;
-    const centerY = frame.y + titleHeight * 0.53;
-    const controls = [
-        { id: 'close', color: 'red', x: greenX - step * 2, y: centerY, radius },
-        { id: 'minimize', color: 'yellow', x: greenX - step, y: centerY, radius },
-        { id: 'maximize', color: 'green', x: greenX, y: centerY, radius }
-    ].map((control) => ({
-        ...control,
-        hitRect: {
-            x: control.x - radius,
-            y: control.y - radius,
-            w: radius * 2,
-            h: radius * 2
-        }
-    }));
-    return {
-        buttons: controls
-    };
-}
-
-/**
  * 닉네임과 겹치지 않는 모델 전용 시청자 ID를 결정론적으로 만듭니다.
  * @param {string} playerName - 로컬 플레이어 닉네임입니다.
  * @param {number} [count=3] - 필요한 ID 개수입니다.
@@ -261,7 +229,7 @@ export class AeroLiveScene extends BaseScene {
         this.coreRowButtons = [];
         this.donationButtons = [];
         this.tutorialAdvanceButton = null;
-        this.visibleChatRows = [];
+        this.coreRow = null;
         this.coreRowButtonSignature = '';
         this.selectedCoreChatId = null;
         this.runtimeOptions = this.options.runtimeOptions || {};
@@ -291,6 +259,30 @@ export class AeroLiveScene extends BaseScene {
             },
             onBack: () => this.#backToStudio()
         });
+        this.chatFeed = new AeroLiveChatFeed();
+        this.controls = new AeroLiveControls();
+        this.guide = new AeroLiveTutorialCard({
+            advance: () => this.#advanceTutorial(),
+            skip: () => this.#skipTutorial()
+        });
+        this.onNavigationKey = event => {
+            if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+            if (this.tutorial?.isActive() && (event.code === 'Space' || event.key === 'Enter')) {
+                event.preventDefault();
+                this.keyLatch.set('Space', true);
+                if (!event.repeat) {
+                    if (event.target === this.guide?.skip) this.#skipTutorial();
+                    else this.#advanceTutorial();
+                }
+                return;
+            }
+            if (event.code === 'Escape') {
+                event.preventDefault();
+                this.keyLatch.set('Escape', true);
+                if (!event.repeat) this.#handleEscape();
+            }
+        };
+        globalThis.addEventListener?.('keydown', this.onNavigationKey);
         this.topicPicker = new AeroLiveTopicPicker({
             onPick: index => {
                 const button = this.topicButtons[index];
@@ -316,7 +308,7 @@ export class AeroLiveScene extends BaseScene {
             return;
         }
 
-        const deltaSeconds = Math.max(0, finiteNumber(getDelta(), 0));
+        const deltaSeconds = this.earlyEndModalOpen ? 0 : Math.max(0, finiteNumber(getDelta(), 0));
         this.elapsedVisualSeconds += deltaSeconds;
         const tutorialWasActive = this.tutorial?.isActive?.() === true;
         this.tutorial?.update?.(deltaSeconds);
@@ -351,6 +343,7 @@ export class AeroLiveScene extends BaseScene {
      */
     fixedUpdate() {
         if (this.isDestroyed
+            || this.earlyEndModalOpen
             || this.mode !== MODE_LIVE
             || this.snapshot?.status !== 'live'
             || this.tutorial?.isActive?.() === true) {
@@ -427,6 +420,14 @@ export class AeroLiveScene extends BaseScene {
         this.#releaseButtons();
         this.composer?.destroy?.();
         this.nicknameComposer?.destroy?.();
+        globalThis.removeEventListener?.('keydown', this.onNavigationKey);
+        this.guide?.destroy();
+        this.guide = null;
+        this.chatFeed?.destroy();
+        this.chatFeed = null;
+        this.#setLiveViewport(false);
+        this.controls?.destroy();
+        this.controls = null;
         this.topicPicker?.destroy();
         this.renderer?.destroy?.();
         this.composer = null;
@@ -456,7 +457,7 @@ export class AeroLiveScene extends BaseScene {
             topicSummaries: this.topicSummaries,
             topicButtons: this.topicButtons,
             coreButtons: this.coreButtons,
-            visibleChatRows: this.visibleChatRows,
+            coreRow: this.coreRow,
             selectedCoreChatId: this.selectedCoreChatId,
             donationButtons: this.donationButtons,
             endButton: this.endButton,
@@ -499,6 +500,16 @@ export class AeroLiveScene extends BaseScene {
         }
     }
 
+    /** 방송 시작과 종료 경계에서만 렌더 타깃의 종횡비를 바꿉니다. */
+    #setLiveViewport(active) {
+        const display = getDisplaySystem();
+        const screen = display?.screenHandler;
+        if (!screen || !!screen.fillViewport === active) return;
+        screen.fillViewport = active;
+        display.resize();
+        if (!this.isDestroyed) this.#syncViewport();
+    }
+
     /**
      * 현재 디스플레이 크기를 읽고 모든 화면 사각형을 구성합니다.
      * @private
@@ -508,197 +519,11 @@ export class AeroLiveScene extends BaseScene {
         this.WH = getWH();
         this.UIWW = getUIWW();
         this.UIOffsetX = getUIOffsetX();
-        this.layoutPixelScale = Math.max(1, Math.min(
-            this.UIWW / 1920,
-            this.WH / 1080
-        ));
-
-        const ux = (percent) => this.UIWW * (percent / 100);
-        const vy = (percent) => this.WH * (percent / 100);
-        const px = (value) => value * this.layoutPixelScale;
-        const safe = ux(UI.SAFE_MARGIN_UIWW);
-        const gap = ux(UI.PANEL_GAP_UIWW);
-        const contentX = this.UIOffsetX + safe;
-        const contentW = Math.max(1, this.UIWW - (safe * 2));
-        const panelPad = ux(UI.PANEL_PADDING_UIWW);
-        const liveLayout = AERO_CONSTANTS.ASSET.LIVE_WINDOW_LAYOUT || {};
-        const referenceWidth = Math.max(1, finiteNumber(liveLayout.REFERENCE_WIDTH, 3840));
-        const referenceHeight = Math.max(1, finiteNumber(liveLayout.REFERENCE_HEIGHT, 2160));
-        const mapLiveRect = (rect = {}) => ({
-            x: this.UIOffsetX + this.UIWW * finiteNumber(rect.x, 0) / referenceWidth,
-            y: this.WH * finiteNumber(rect.y, 0) / referenceHeight,
-            w: Math.max(1, this.UIWW * finiteNumber(rect.w, referenceWidth) / referenceWidth),
-            h: Math.max(1, this.WH * finiteNumber(rect.h, referenceHeight) / referenceHeight)
+        this.layout = createBroadcastLayout({
+            x: this.UIOffsetX, w: this.UIWW, h: this.WH,
+            scaleRatio: getScaleRatio(), coreActions: CORE_ACTIONS, instructions: AERO_CONSTANTS.INSTRUCTIONS
         });
-        const mainFrame = mapLiveRect(liveLayout.MAIN_FRAME);
-        const mainContent = mapLiveRect(liveLayout.MAIN_CONTENT);
-        const mainStatus = mapLiveRect(liveLayout.MAIN_STATUS);
-        const chatFrame = mapLiveRect(liveLayout.CHAT_FRAME);
-        const chatContent = mapLiveRect(liveLayout.CHAT_CONTENT);
-        const producerFrame = mapLiveRect(liveLayout.PRODUCER_FRAME);
-        const producerContent = mapLiveRect(liveLayout.PRODUCER_CONTENT);
-        const titleInset = Math.max(px(3), panelPad * 0.38);
-        const mainWindowControls = createMacWindowControls(mainFrame, mainStatus.y, this.WH);
-        const chatWindowControls = createMacWindowControls(chatFrame, chatContent.y, this.WH);
-        const producerWindowControls = createMacWindowControls(producerFrame, producerContent.y, this.WH);
-
-        this.layout = {
-            safe,
-            gap,
-            panelPad,
-            pixelScale: this.layoutPixelScale,
-            backdrop: { x: this.UIOffsetX, y: 0, w: this.UIWW, h: this.WH },
-            mainFrame,
-            chatFrame,
-            producerFrame,
-            mainWindowControls,
-            chatWindowControls,
-            producerWindowControls,
-            mainStatus,
-            chatTitleBar: {
-                x: chatFrame.x + titleInset,
-                y: chatFrame.y,
-                w: Math.max(1, chatFrame.w - titleInset * 2),
-                h: Math.max(1, chatContent.y - chatFrame.y)
-            },
-            producerTitleBar: {
-                x: producerFrame.x + titleInset,
-                y: producerFrame.y,
-                w: Math.max(1, producerFrame.w - titleInset * 2),
-                h: Math.max(1, producerContent.y - producerFrame.y)
-            },
-            topBar: {
-                x: mainStatus.x + panelPad,
-                y: mainStatus.y + titleInset,
-                w: Math.max(1, mainStatus.w - panelPad * 2),
-                h: Math.max(1, mainStatus.h - titleInset * 2)
-            },
-            left: producerContent,
-            center: mainContent,
-            right: chatContent
-        };
-
-        this.layout.endButton = copyRect(mainWindowControls.buttons[0]?.hitRect);
-
-        const producerPad = Math.max(px(4), panelPad * 0.75);
-        const producerTopPad = Math.max(producerPad, panelPad * 1.15);
-        const producerGap = Math.max(px(4), gap * 0.62);
-        const producerInnerX = producerContent.x + producerPad;
-        const producerInnerW = Math.max(1, producerContent.w - producerPad * 2);
-        const metricGap = Math.max(px(3), producerGap * 0.7);
-        const metricH = Math.min(
-            Math.max(vy(5.8), px(34)),
-            Math.max(1, producerContent.h * 0.28)
-        );
-        const metricW = Math.max(1, (producerInnerW - metricGap * 3) / 4);
-        this.layout.metricRects = Array.from({ length: 4 }, (_, index) => ({
-            x: producerInnerX + index * (metricW + metricGap),
-            y: producerContent.y + producerTopPad,
-            w: metricW,
-            h: metricH
-        }));
-        this.layout.metricArea = {
-            x: producerInnerX,
-            y: producerContent.y + producerTopPad,
-            w: producerInnerW,
-            h: metricH
-        };
-
-        const producerActionsY = this.layout.metricArea.y + metricH + producerGap;
-        const producerActionsH = Math.max(
-            1,
-            producerContent.y + producerContent.h - producerPad - producerActionsY
-        );
-        const donationCardW = Math.max(1, producerInnerW * 0.44);
-        this.layout.donationCard = {
-            x: producerInnerX,
-            y: producerActionsY,
-            w: donationCardW,
-            h: producerActionsH
-        };
-        const donationGridX = producerInnerX + donationCardW + producerGap;
-        const donationGridW = Math.max(1, producerInnerX + producerInnerW - donationGridX);
-        const donationColumns = 3;
-        const donationRows = 2;
-        const donationButtonGap = Math.max(px(3), producerGap * 0.72);
-        const donationActionW = Math.max(
-            1,
-            (donationGridW - donationButtonGap * (donationColumns - 1)) / donationColumns
-        );
-        const donationActionH = Math.max(
-            1,
-            (producerActionsH - donationButtonGap * (donationRows - 1)) / donationRows
-        );
-        this.layout.donationActionRects = AERO_CONSTANTS.INSTRUCTIONS.map((instruction, index) => ({
-            id: instruction.id,
-            x: donationGridX + (index % donationColumns) * (donationActionW + donationButtonGap),
-            y: producerActionsY + Math.floor(index / donationColumns) * (donationActionH + donationButtonGap),
-            w: donationActionW,
-            h: donationActionH
-        }));
-
-        const heroPad = panelPad;
-        const centerInner = {
-            x: mainContent.x + heroPad,
-            y: mainContent.y + heroPad,
-            w: Math.max(1, mainContent.w - heroPad * 2),
-            h: Math.max(1, mainContent.h - heroPad * 2)
-        };
-        const dialogueH = vy(UI.HERO_DIALOGUE_HEIGHT_WH);
-        this.layout.heroDialogue = {
-            x: centerInner.x,
-            y: centerInner.y + centerInner.h - dialogueH,
-            w: centerInner.w,
-            h: dialogueH
-        };
-        const stageY = Math.max(
-            centerInner.y,
-            mainStatus.y + mainStatus.h + gap * 1.9
-        );
-        this.layout.heroStage = {
-            x: centerInner.x,
-            y: stageY,
-            w: centerInner.w,
-            h: Math.max(1, this.layout.heroDialogue.y - gap - stageY)
-        };
-
-        const chatPad = Math.max(px(5), panelPad * 0.75);
-        const chatGap = Math.max(px(4), gap * 0.7);
-        const rightInnerX = chatContent.x + chatPad;
-        const rightInnerW = Math.max(1, chatContent.w - chatPad * 2);
-        const composerH = Math.max(vy(UI.DOM_INPUT_HEIGHT_WH), px(34));
-        const coreActionH = Math.max(vy(UI.CORE_ACTION_HEIGHT_WH), px(30));
-        this.layout.composer = {
-            x: rightInnerX,
-            y: chatContent.y + chatContent.h - chatPad - composerH,
-            w: rightInnerW,
-            h: composerH
-        };
-        const coreActionsY = this.layout.composer.y - chatGap - coreActionH;
-        const coreButtonGap = Math.max(px(3), chatGap * 0.72);
-        const coreButtonCount = Math.max(1, CORE_ACTIONS.length);
-        const coreButtonW = (rightInnerW - coreButtonGap * Math.max(0, coreButtonCount - 1)) / coreButtonCount;
-        this.layout.coreActionRects = CORE_ACTIONS.map((action, index) => ({
-            id: action.id,
-            x: rightInnerX + index * (coreButtonW + coreButtonGap),
-            y: coreActionsY,
-            w: coreButtonW,
-            h: coreActionH
-        }));
-        const chatHeaderH = Math.max(vy(4.5), px(28));
-        this.layout.freeChatCount = {
-            x: rightInnerX + rightInnerW * .54,
-            y: chatContent.y + Math.max(px(2), panelPad * .18),
-            w: rightInnerW * .46,
-            h: Math.max(chatHeaderH, panelPad * .92)
-        };
-        this.layout.chatArea = {
-            x: rightInnerX,
-            y: chatContent.y + chatPad + chatHeaderH,
-            w: rightInnerW,
-            h: Math.max(1, coreActionsY - chatGap - (chatContent.y + chatPad + chatHeaderH))
-        };
-
+        this.layoutPixelScale = this.layout.pixelScale;
         this.#buildTopicLayout();
         this.#buildModalAndResultLayout();
         this.#rebuildButtons();
@@ -740,26 +565,17 @@ export class AeroLiveScene extends BaseScene {
             h: nicknameH
         };
 
-        const modalW = Math.min(this.UIWW * 0.44, px(560));
-        const modalH = Math.min(this.WH * 0.36, px(280));
-        const modalX = this.UIOffsetX + (this.UIWW - modalW) * 0.5;
-        const modalY = (this.WH - modalH) * 0.5;
-        const buttonGap = this.layout.gap;
-        const buttonW = (modalW - this.layout.panelPad * 2 - buttonGap) * 0.5;
-        const buttonH = Math.max(px(42), this.WH * 0.067);
+        const scale = Math.min(this.UIWW / 540, this.WH / 300, this.layout.pixelScale);
+        const modalW = 492 * scale;
+        const modalH = 236 * scale;
+        const modalX = this.UIOffsetX + (this.UIWW - modalW) * .5;
+        const modalY = (this.WH - modalH) * .5;
+        const buttonGap = 14 * scale;
+        const buttonW = (modalW - 60*scale - buttonGap) / 2;
+        const buttonY = modalY + modalH - 74*scale;
         this.layout.modal = { x: modalX, y: modalY, w: modalW, h: modalH };
-        this.layout.modalCancel = {
-            x: modalX + this.layout.panelPad,
-            y: modalY + modalH - this.layout.panelPad - buttonH,
-            w: buttonW,
-            h: buttonH
-        };
-        this.layout.modalConfirm = {
-            x: modalX + this.layout.panelPad + buttonW + buttonGap,
-            y: modalY + modalH - this.layout.panelPad - buttonH,
-            w: buttonW,
-            h: buttonH
-        };
+        this.layout.modalCancel = { x: modalX + 30*scale, y: buttonY, w: buttonW, h: 46*scale };
+        this.layout.modalConfirm = { x: modalX + 30*scale + buttonW + buttonGap, y: buttonY, w: buttonW, h: 46*scale };
 
         const resultButtonW = Math.min(px(220), this.UIWW * 0.18);
         const resultButtonH = Math.max(px(44), this.WH * 0.071);
@@ -834,41 +650,22 @@ export class AeroLiveScene extends BaseScene {
             return;
         }
 
-        this.visibleChatRows = buildVisibleChatRows({
-            chats: this.snapshot?.chats,
-            rect: this.layout.chatArea,
-            visibleCount: UI.CHAT_VISIBLE_COUNT,
-            preferredLineHeight: this.WH * UI.CHAT_LINE_HEIGHT_WH / 100
-        });
-        const activeCoreChatId = this.#getActiveCoreChatId();
-        const interactiveRows = this.visibleChatRows.filter(({ chat }) => {
-            const coreChatId = safeText(chat?.coreChatId, 80);
-            return chat?.kind === 'core'
-                && chat?.active !== false
-                && coreChatId
-                && coreChatId === activeCoreChatId;
-        });
-        const signature = interactiveRows.map(({ chat, rect }) => [
-            safeText(chat?.id, 100),
-            safeText(chat?.coreChatId, 80),
-            rect.x,
-            rect.y,
-            rect.w,
-            rect.h
-        ].join(':')).join('|');
-        if (!force && signature === this.coreRowButtonSignature) {
-            return;
-        }
-
+        const selecting = this.selectedCoreChatId || this.tutorial?.isActive?.();
+        this.layout.chatArea = selecting ? this.layout.managedChatArea : this.layout.normalChatArea;
+        const id = this.#getActiveCoreChatId();
+        const signature = id ? id + (selecting ? ':open' : ':closed') : '';
+        if (!force && signature === this.coreRowButtonSignature) return;
         this.#releaseCoreRowButtons();
-        this.coreRowButtonSignature = signature;
-        this.coreRowButtons = interactiveRows.map(({ chat, rect }) => {
-            const coreChatId = safeText(chat.coreChatId, 80);
-            const button = this.#createHitButton(rect, () => this.#toggleCoreChatSelection(coreChatId));
-            button.aeroRole = 'core-row';
-            button.aeroData = { chat, coreChatId };
-            return button;
+        this.coreRow = pinnedChatRow({
+            activeCoreId: id, chats: this.snapshot?.chats,
+            rect: this.layout.chatArea, scale: this.layout.pixelScale
         });
+        this.coreRowButtonSignature = signature;
+        if (!this.coreRow) return;
+        const button = this.#createHitButton(this.coreRow.rect, () => this.#toggleCoreChatSelection(id));
+        button.aeroRole = 'core-row';
+        button.aeroData = { coreChatId: id };
+        this.coreRowButtons = [button];
     }
 
     /** 보이는 핵심 채팅 행의 풀링 버튼만 반납합니다. @private */
@@ -991,7 +788,7 @@ export class AeroLiveScene extends BaseScene {
         this.coreButtons = [];
         this.coreRowButtons = [];
         this.donationButtons = [];
-        this.visibleChatRows = [];
+        this.coreRow = null;
         this.coreRowButtonSignature = '';
         this.endButton = null;
         this.modalCancelButton = null;
@@ -1006,6 +803,9 @@ export class AeroLiveScene extends BaseScene {
      * @private
      */
     #syncComposerDom() {
+        this.controls?.sync(this);
+        this.chatFeed?.sync(this);
+        this.guide?.sync(this.tutorial?.getPresentation?.(this.layout), this.layout);
         if (this.composer && this.layout?.composer) {
             const visible = this.mode === MODE_LIVE
                 && this.snapshot?.status === 'live'
@@ -1018,9 +818,7 @@ export class AeroLiveScene extends BaseScene {
                 disabled: !visible || this.inputClassificationPending || messagesRemaining <= 0,
                 pending: this.inputClassificationPending,
                 messagesRemaining,
-                playerName: this.playerName,
-                uiWidth: this.UIWW,
-                viewportHeight: this.WH
+                playerName: this.playerName
             });
         }
 
@@ -1108,7 +906,12 @@ export class AeroLiveScene extends BaseScene {
             }
         }
 
-        if (!this.#consumeKeyPress('Escape')) return;
+        if (this.#consumeKeyPress('Escape')) this.#handleEscape();
+    }
+
+    #handleEscape() {
+        if (this.isDestroyed) return;
+        if (this.tutorial?.isActive?.()) return this.#skipTutorial();
         if (this.mode === MODE_TOPIC_SELECT) return this.#renamePlayer();
         if (this.mode === MODE_NICKNAME) return this.#backToStudio();
         if (this.mode !== MODE_LIVE) return;
@@ -1161,6 +964,7 @@ export class AeroLiveScene extends BaseScene {
             }
             this.snapshot = this.runtime.startBroadcast(safeTopicId);
             this.mode = MODE_LIVE;
+            this.#setLiveViewport(true);
             this.earlyEndModalOpen = false;
             this.selectedCoreChatId = null;
             this.timerMaximums = createTimerMaximums(this.runtimeOptions);
@@ -1173,7 +977,9 @@ export class AeroLiveScene extends BaseScene {
             this.#clearAmbientChatQueue();
             this.tutorialPendingBroadcastStart = this.tutorialEnabled && !this.tutorialCompleted;
             if (this.tutorialPendingBroadcastStart) {
-                this.tutorial?.start?.();
+                this.tutorial?.start?.({
+                    reducedMotion: globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches === true
+                });
             } else {
                 this.#consumeRuntimeEvents();
             }
@@ -1191,11 +997,14 @@ export class AeroLiveScene extends BaseScene {
 
     /** 사용자의 클릭·Space 입력으로 다음 튜토리얼 단계 전환을 시작합니다. @private */
     #advanceTutorial() {
-        if (this.tutorial?.advance?.() !== true) {
-            return;
-        }
+        if (this.tutorial?.advance?.() !== true) return;
+        if (!this.tutorial.isActive()) return this.#finishTutorial();
         this.#syncButtonStates();
         this.#syncComposerDom();
+    }
+
+    #skipTutorial() {
+        if (this.tutorial?.skip?.()) this.#finishTutorial();
     }
 
     /** 마지막 안내가 사라진 뒤 보류해 둔 첫 비트의 런타임 이벤트를 시작합니다. @private */
@@ -1343,7 +1152,7 @@ export class AeroLiveScene extends BaseScene {
 
     /**
      * 활성 후원 요청에 선택한 방송 지시를 적용합니다.
-     * @param {string} instructionId - 다섯 후원 지시 중 하나의 ID입니다.
+     * @param {string} instructionId - 여섯 후원 지시 중 하나의 ID입니다.
      * @private
      */
     #resolveDonation(instructionId) {
@@ -1424,6 +1233,8 @@ export class AeroLiveScene extends BaseScene {
             return;
         }
 
+        this.toastText = '';
+        this.toastSecondsRemaining = 0;
         this.inputClassificationPending = true;
         this.#syncButtonStates();
         this.#syncComposerDom();
@@ -1456,11 +1267,12 @@ export class AeroLiveScene extends BaseScene {
             if (this.isDestroyed
                 || requestGeneration !== this.asyncGeneration
                 || this.mode !== MODE_LIVE
-                || this.snapshot?.status !== 'live'
-                || requestIntentRevision !== this.intentContextRevision
+                || this.snapshot?.status !== 'live') return;
+            if (requestIntentRevision !== this.intentContextRevision
                 || currentBeatId !== requestBeatId
                 || currentCoreChatId !== requestCoreChatId
                 || classification?.discarded === true) {
+                this.#showToast('방송 상황이 바뀌었어요. 다시 전송해 주세요.');
                 return;
             }
 
@@ -1486,11 +1298,15 @@ export class AeroLiveScene extends BaseScene {
             if (response?.accepted) {
                 this.composer?.clear?.();
             } else {
-                this.#showToast('이 채팅은 전송할 수 없습니다.');
+                this.#showToast(classification?.source === 'technical-failure'
+                    ? '연결이 지연됐어요. 다시 전송해 주세요.'
+                    : '보낼 수 없는 표현이에요. 내용을 바꿔 주세요.');
             }
         } catch (error) {
             console.warn('[AeroLiveScene] 자유 채팅 판정 실패', error);
-            this.#showToast('판정을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+            if (!this.isDestroyed && requestGeneration === this.asyncGeneration && this.mode === MODE_LIVE) {
+                this.#showToast('채팅을 보내지 못했어요. 다시 전송해 주세요.');
+            }
         } finally {
             if (!this.isDestroyed && requestGeneration === this.asyncGeneration) {
                 this.inputClassificationPending = false;
@@ -2260,6 +2076,7 @@ export class AeroLiveScene extends BaseScene {
             this.aiService?.abortAll?.();
             this.snapshot = this.runtime.getSnapshot();
             this.mode = MODE_RESULTS;
+            this.#setLiveViewport(false);
             this.toastText = '';
             this.toastSecondsRemaining = 0;
             this.#syncButtonStates();

@@ -22,19 +22,9 @@ export const AERO_LIVE_SCENE_CONSTANTS = Object.freeze({
             WATER: Object.freeze({ CURRENT_X: .033, CURRENT_Y: .045, REFRACTION: .017 }),
             CURSOR: Object.freeze({ RADIUS: .017, SPEED: .335, DAMPING: .975, STRENGTH: 1.12 })
         }),
-        LIVE_STAGE_BACKGROUND_PATH: '../asset/image/aero_live/broadcast_background_mac.png',
+        LIVE_STAGE_BACKGROUND_PATH: '../asset/image/studio/broadcast.webp',
+        BROADCAST_ICONS_PATH: '../asset/image/aero_live/broadcast.svg',
         DONATION_ALERT_GIF_PATH: '../asset/image/1f33813841b4cc1b.gif',
-        LIVE_WINDOW_LAYOUT: Object.freeze({
-            REFERENCE_WIDTH: 3840,
-            REFERENCE_HEIGHT: 2160,
-            MAIN_FRAME: Object.freeze({ x: 82, y: 58, w: 2386, h: 2074 }),
-            MAIN_CONTENT: Object.freeze({ x: 140, y: 188, w: 2273, h: 1873 }),
-            MAIN_STATUS: Object.freeze({ x: 140, y: 188, w: 2273, h: 144 }),
-            CHAT_FRAME: Object.freeze({ x: 2520, y: 58, w: 1265, h: 1374 }),
-            CHAT_CONTENT: Object.freeze({ x: 2550, y: 140, w: 1206, h: 1255 }),
-            PRODUCER_FRAME: Object.freeze({ x: 2520, y: 1462, w: 1265, h: 670 }),
-            PRODUCER_CONTENT: Object.freeze({ x: 2550, y: 1541, w: 1206, h: 570 })
-        }),
         HERO_FALLBACK_POSE: 'neutral',
         HERO_POSE_PATHS: Object.freeze({
             neutral: '../asset/image/chara/v1.png',
@@ -67,32 +57,14 @@ export const AERO_LIVE_SCENE_CONSTANTS = Object.freeze({
         })
     }),
     UI: Object.freeze({
-        SAFE_MARGIN_UIWW: 1.4,
-        PANEL_GAP_UIWW: 0.8,
-        TOP_BAR_HEIGHT_WH: 8.2,
-        BOTTOM_BAR_HEIGHT_WH: 15.5,
-        LEFT_COLUMN_RATIO: 0.215,
-        CENTER_COLUMN_RATIO: 0.49,
-        RIGHT_COLUMN_RATIO: 0.275,
         PANEL_RADIUS_WH: 1.7,
-        PANEL_PADDING_UIWW: 1.0,
-        TOPIC_CARD_GAP_UIWW: 1.0,
-        TOPIC_CARD_HEIGHT_WH: 24,
-        CHAT_VISIBLE_COUNT: 9,
-        CHAT_LINE_HEIGHT_WH: 4.7,
-        HERO_DIALOGUE_HEIGHT_WH: 16,
-        DOM_INPUT_HEIGHT_WH: 5.2,
-        DOM_SEND_WIDTH_UIWW: 5.3,
-        CORE_ACTION_HEIGHT_WH: 4.7,
-        DONATION_ACTION_HEIGHT_WH: 4.8,
         DONATION_ALERT_SECONDS: 5.5,
         STATUS_TOAST_SECONDS: 3.2,
         TITLE_FONT_WH: 4.6,
         SUBTITLE_FONT_WH: 2.0,
         BODY_FONT_WH: 1.72,
         SMALL_FONT_WH: 1.35,
-        METRIC_FONT_WH: 1.55,
-        DIALOGUE_FONT_WH: 2.0
+        METRIC_FONT_WH: 1.55
     }),
     COLORS: Object.freeze({
         SKY_TOP: '#55B9F2',
