@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="ko">
 
 <head>
     <meta charset="UTF-8">
@@ -7,6 +7,7 @@
     <title>I Can Fix Her!</title>
     <link rel="stylesheet" type="text/css" href="./style.css">
     <link rel="stylesheet" href="./title.css">
+    <link rel="stylesheet" href="./entry.css">
     <link rel="icon" type="image/ico" href="../asset/icon/logo.ico">
     <script type="importmap">
     {
@@ -33,13 +34,17 @@
 <body>
     <section id="loading-screen" aria-live="polite" aria-label="I Can Fix Her! 로딩 중">
         <div class="loading-card">
-            <p class="loading-kicker">I Can Fix Her!</p>
-            <h1>방송 준비 중</h1>
-            <p id="loading-message">필수 리소스를 불러오고 있습니다.</p>
-            <div class="loading-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <img src="../asset/image/aero_live/headset.svg" width="92" height="92" alt="">
+            <h1 lang="en">I Can Fix Her!</h1>
+            <div id="loading-progress-track" class="loading-progress-track" role="progressbar"
+                aria-label="방송 준비" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
                 <div id="loading-progress-bar" class="loading-progress-bar"></div>
             </div>
-            <p id="loading-progress-text" class="loading-progress-text">0%</p>
+            <div class="loading-status">
+                <span id="loading-message">방송 준비 중</span>
+                <span id="loading-progress-text" class="loading-progress-text">0%</span>
+            </div>
+            <button type="button" id="loading-retry" hidden>다시 시도</button>
         </div>
     </section>
     <canvas class="canvas" id="background"></canvas>

@@ -17,76 +17,83 @@ body {
     place-items: center;
     padding: 24px;
     box-sizing: border-box;
-    background:
-        radial-gradient(circle at 74% 18%, rgba(98, 214, 255, 0.24), transparent 32%),
-        radial-gradient(circle at 20% 84%, rgba(66, 224, 208, 0.2), transparent 36%),
-        linear-gradient(145deg, #06182f, #0d4164 56%, #071a30);
-    color: #f5feff;
+    color-scheme: light;
+    background: radial-gradient(ellipse at 57% 50%, #fcffff66, #056ab326),
+        center / cover url('../asset/image/aero_live/wallpaper/summer_bay.png'),
+        linear-gradient(#0079d1, #9befff 60%, #30c4be);
+    color: #092e50;
+    cursor: auto;
     opacity: 1;
-    visibility: visible;
+    font-family: 'Pretendard Variable', 'Malgun Gothic', sans-serif;
     transition: opacity 220ms ease, visibility 220ms ease;
 }
-
 #loading-screen.is-complete {
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
 }
-
 .loading-card {
-    width: min(420px, 100%);
-    padding: clamp(28px, 5vw, 44px);
+    width: min(440px, 100%);
+    text-align: center;
+    padding: 0 clamp(24px, 3.4vw, 44px) clamp(24px, 2.4vw, 34px);
     box-sizing: border-box;
-    border: 1px solid rgba(245, 254, 255, 0.36);
-    border-radius: 24px;
-    background: linear-gradient(140deg, rgba(9, 45, 74, 0.84), rgba(5, 24, 47, 0.72));
-    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    border: 1px solid #fff;
+    border-radius: 21px;
+    background: radial-gradient(ellipse at 10% -95%, #fffe 60%, #fff3 76%, transparent 76.5%),
+        linear-gradient(161deg, #c9f3ffc9, #efffffdb 60%, #caf3ffcc);
+    box-shadow: 0 0 0 1px #09558091, 0 8px 32px #073e6980,
+        inset 0 1px 3px #fff, inset 0 -2px 5px #76c3e98c;
+    backdrop-filter: blur(18px) saturate(136%);
 }
-
-.loading-kicker {
-    margin: 0 0 10px;
-    color: #7af2e7;
-    font-size: 13px;
-    font-weight: 900;
-    letter-spacing: 0.16em;
+.loading-card img {
+    display: block;
+    margin: -46px auto 12px;
+    filter: drop-shadow(0 3px 5px #08568370);
 }
-
 .loading-card h1 {
-    margin: 0;
-    font-size: clamp(25px, 5vw, 34px);
-    font-weight: 900;
-    letter-spacing: -0.04em;
+    margin: 0 0 24px;
+    text-shadow: 0 1px #fff;
+    font: italic 500 clamp(30px, 5vw, 46px)/1.1 Georgia, serif;
+    letter-spacing: -.052em;
 }
-
-.loading-card > p:not(.loading-kicker) {
-    margin: 13px 0 22px;
-    color: rgba(245, 254, 255, 0.76);
-    font-size: 14px;
-}
-
 .loading-progress-track {
-    height: 9px;
-    overflow: hidden;
-    border: 1px solid rgba(245, 254, 255, 0.32);
+    height: 14px;
+    padding: 2px;
     border-radius: 999px;
-    background: rgba(1, 14, 31, 0.54);
+    background: linear-gradient(#5f94af, #cbecf2);
+    box-shadow: inset 0 1px 3px #072441a1, 0 1px #fff;
 }
-
 .loading-progress-bar {
     width: 0;
     height: 100%;
     border-radius: inherit;
-    background: linear-gradient(90deg, #42e0d0, #81c9ff 54%, #f3ffff);
-    box-shadow: 0 0 18px rgba(111, 238, 238, 0.68);
+    background: linear-gradient(180deg, #defb89, #8dda24 44%, #3d9f00 50%, #75cd09 85%, #e2ff9b);
+    box-shadow: inset 0 0 0 1px #43880480, inset 0 2px 3px #fff8, 0 0 8px #b7ff54;
     transition: width 120ms ease-out;
 }
-
-.loading-progress-text {
-    margin: 10px 0 0 !important;
-    color: rgba(245, 254, 255, 0.88) !important;
-    font-size: 12px !important;
-    font-weight: 800;
-    text-align: right;
+.loading-status {
+    margin-top: 12px;
+    display: flex;
+    gap: .8em;
+    justify-content: space-between;
+    color: #17466a;
+    font-size: 15px;
+    font-weight: 640;
+    text-align: left;
+}
+.loading-progress-text { font-variant-numeric: tabular-nums; }
+#loading-retry {
+    border: 1px solid #167daa;
+    padding: .7em 1.3em;
+    margin-top: 1em;
+    border-radius: 9px;
+    background: linear-gradient(#fff,#b1e5fc);
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+}
+@media (prefers-reduced-motion: reduce) {
+    #loading-screen, .loading-progress-bar { transition: none; }
 }
 
 html {

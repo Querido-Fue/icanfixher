@@ -17,6 +17,7 @@ import { AeroLiveRuntime } from './_aero_live_runtime.mjs';
 import { AeroLiveAiService } from './_aero_live_ai_service.js';
 import { buildVisibleChatRows } from './_aero_live_chat_layout.mjs';
 import { AeroLiveDomComposer } from './_aero_live_dom_composer.js';
+import { AeroLiveTopicPicker } from './_aero_live_topic_picker.js';
 import { AeroLiveNicknameComposer } from './_aero_live_nickname_composer.js';
 import {
     AERO_LIVE_PLAYER_NAME_TOKEN,
@@ -29,7 +30,6 @@ import { AeroLiveTutorial } from './_aero_live_tutorial.mjs';
 const AERO_CONSTANTS = getData('AERO_LIVE_SCENE_CONSTANTS');
 const UI = AERO_CONSTANTS.UI;
 const COLORS = AERO_CONSTANTS.COLORS;
-const TOPIC_SELECT_ARTWORK = AERO_CONSTANTS.ASSET.TOPIC_SELECT_ARTWORK || {};
 const TRANSPARENT = 'rgba(255,255,255,0)';
 const MODE_NICKNAME = 'nickname';
 const MODE_TOPIC_SELECT = 'topicSelect';
@@ -227,6 +227,7 @@ export class AeroLiveScene extends BaseScene {
             ? safeText(this.options.topicId, 80)
             : '';
         this.nicknameInvalid = false;
+        this.nicknameError = '';
         this.earlyEndModalOpen = false;
         this.inputClassificationPending = false;
         this.asyncGeneration = 0;
@@ -283,7 +284,19 @@ export class AeroLiveScene extends BaseScene {
             }
         });
         this.nicknameComposer = new AeroLiveNicknameComposer({
-            onSubmit: (name) => this.#submitNickname(name)
+            onSubmit: (name) => this.#submitNickname(name),
+            onEdit: () => {
+                this.nicknameInvalid = false;
+                this.nicknameError = '';
+            },
+            onBack: () => this.#backToStudio()
+        });
+        this.topicPicker = new AeroLiveTopicPicker({
+            onPick: index => {
+                const button = this.topicButtons[index];
+                if (button?.clickAble && this.mode === MODE_TOPIC_SELECT) button.onClick();
+            },
+            onRename: () => this.#renamePlayer()
         });
         this.#syncButtonStates();
         this.#syncComposerDom();
@@ -414,9 +427,11 @@ export class AeroLiveScene extends BaseScene {
         this.#releaseButtons();
         this.composer?.destroy?.();
         this.nicknameComposer?.destroy?.();
+        this.topicPicker?.destroy();
         this.renderer?.destroy?.();
         this.composer = null;
         this.nicknameComposer = null;
+        this.topicPicker = null;
         this.renderer = null;
         this.tutorial = null;
         this.snapshot = null;
@@ -694,39 +709,20 @@ export class AeroLiveScene extends BaseScene {
      * @private
      */
     #buildTopicLayout() {
-        const sourceW = Math.max(1, finiteNumber(TOPIC_SELECT_ARTWORK.SOURCE_WIDTH, 1536));
-        const sourceH = Math.max(1, finiteNumber(TOPIC_SELECT_ARTWORK.SOURCE_HEIGHT, 1024));
-        const scale = Math.min(this.UIWW / sourceW, this.WH / sourceH);
-        const artworkW = sourceW * scale;
-        const artworkH = sourceH * scale;
-        const artworkX = this.UIOffsetX + this.UIWW - artworkW;
-        const artworkY = this.WH - artworkH;
-        const iconRects = TOPIC_SELECT_ARTWORK.ICON_RECTS || {};
-        const fallbackIcons = Object.values(iconRects);
-
-        this.layout.topicArtwork = {
-            x: artworkX,
-            y: artworkY,
-            w: artworkW,
-            h: artworkH,
-            sourceW,
-            sourceH
+        const sx = this.UIWW / 1280, sy = this.WH / 720;
+        const panel = this.layout.topicPanel = {
+            x: this.UIOffsetX + 56 * sx, y: 51 * sy, w: 508 * sx, h: 618 * sy
         };
-        this.layout.topicCards = this.topicSummaries.map((topic, index) => {
-            const icon = iconRects[topic.id] || fallbackIcons[index] || {
-                x: sourceW * .08,
-                y: sourceH * (.08 + index * .17),
-                w: sourceW * .3,
-                h: sourceH * .13
-            };
-            return {
-                id: topic.id,
-                x: artworkX + finiteNumber(icon.x, 0) * scale,
-                y: artworkY + finiteNumber(icon.y, 0) * scale,
-                w: Math.max(1, finiteNumber(icon.w, sourceW * .3) * scale),
-                h: Math.max(1, finiteNumber(icon.h, sourceH * .13) * scale)
-            };
-        });
+        const gap = 9 * sy;
+        const rows = Math.max(1, this.topicSummaries.length);
+        const rowH = (panel.h - 102 * sy - (rows - 1) * gap) / rows;
+        this.layout.topicCards = this.topicSummaries.map((topic, index) => ({
+            id: topic.id,
+            x: panel.x + 16 * sx,
+            y: panel.y + 86 * sy + index * (rowH + gap),
+            w: panel.w - 32 * sx,
+            h: rowH
+        }));
     }
 
     /**
@@ -735,22 +731,13 @@ export class AeroLiveScene extends BaseScene {
      */
     #buildModalAndResultLayout() {
         const px = (value) => value * Math.max(1, finiteNumber(this.layoutPixelScale, 1));
-        const nicknameW = Math.min(this.UIWW * 0.54, px(680));
-        const nicknameH = Math.min(this.WH * 0.48, px(360));
-        const nicknameX = this.UIOffsetX + (this.UIWW - nicknameW) * 0.5;
-        const nicknameY = (this.WH - nicknameH) * 0.5;
-        const nicknameInputH = Math.max(px(54), this.WH * 0.082);
+        const nicknameW = this.UIWW * 530 / 1280;
+        const nicknameH = this.WH * 255 / 720;
         this.layout.nicknamePanel = {
-            x: nicknameX,
-            y: nicknameY,
+            x: this.UIOffsetX + (this.UIWW - nicknameW) / 2,
+            y: this.WH * .528 - nicknameH / 2,
             w: nicknameW,
             h: nicknameH
-        };
-        this.layout.nicknameComposer = {
-            x: nicknameX + this.layout.panelPad,
-            y: nicknameY + nicknameH - this.layout.panelPad - nicknameInputH,
-            w: Math.max(1, nicknameW - this.layout.panelPad * 2),
-            h: nicknameInputH
         };
 
         const modalW = Math.min(this.UIWW * 0.44, px(560));
@@ -1038,12 +1025,32 @@ export class AeroLiveScene extends BaseScene {
         }
 
         this.nicknameComposer?.sync?.({
-            rect: this.layout?.nicknameComposer,
+            rect: this.layout?.nicknamePanel,
+            reason: this.nicknameError,
+            playerName: this.playerName,
             visible: this.mode === MODE_NICKNAME,
-            invalid: this.nicknameInvalid,
-            uiWidth: this.UIWW,
-            viewportHeight: this.WH
+            invalid: this.nicknameInvalid
         });
+        this.topicPicker?.sync({
+            visible: this.mode === MODE_TOPIC_SELECT,
+            playerName: this.playerName,
+            summaries: this.topicSummaries,
+            layout: this.layout
+        });
+    }
+
+    #backToStudio() {
+        if (this.mode !== MODE_NICKNAME || this.isDestroyed) return;
+        this.sceneSystem.startInitialScene();
+    }
+
+    #renamePlayer() {
+        if (this.mode !== MODE_TOPIC_SELECT || this.isDestroyed) return;
+        this.mode = MODE_NICKNAME;
+        this.nicknameError = '';
+        this.nicknameInvalid = false;
+        this.#syncButtonStates();
+        this.#syncComposerDom();
     }
 
     /**
@@ -1060,13 +1067,14 @@ export class AeroLiveScene extends BaseScene {
         );
         if (!validation.valid) {
             this.nicknameInvalid = true;
-            this.#showToast(validation.reason);
+            this.nicknameError = validation.reason;
             this.nicknameComposer?.focus?.();
             this.#syncComposerDom();
             return;
         }
 
         this.playerName = validation.name;
+        this.nicknameError = '';
         this.nicknameInvalid = false;
         this.mode = MODE_TOPIC_SELECT;
         this.#syncButtonStates();
@@ -1095,14 +1103,15 @@ export class AeroLiveScene extends BaseScene {
             if (!this.#consumeKeyPress(`Digit${index + 1}`)) {
                 continue;
             }
-            if (this.mode === MODE_TOPIC_SELECT && this.topicSummaries[index]) {
+            if (this.mode === MODE_TOPIC_SELECT && !this.topicPicker?.root && this.topicSummaries[index]) {
                 this.#startBroadcast(this.topicSummaries[index].id);
             }
         }
 
-        if (!this.#consumeKeyPress('Escape') || this.mode !== MODE_LIVE) {
-            return;
-        }
+        if (!this.#consumeKeyPress('Escape')) return;
+        if (this.mode === MODE_TOPIC_SELECT) return this.#renamePlayer();
+        if (this.mode === MODE_NICKNAME) return this.#backToStudio();
+        if (this.mode !== MODE_LIVE) return;
         if (this.earlyEndModalOpen) {
             this.#closeEarlyEndModal();
         } else {

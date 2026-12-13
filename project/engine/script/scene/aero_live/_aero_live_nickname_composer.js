@@ -1,21 +1,20 @@
 import { getData } from 'data/data_handler.js';
 import { getCanvasOffset, getScaleRatio } from 'display/display_system.js';
-import { AERO_LIVE_PLAYER_NAME_MAX_CHARS } from './_aero_live_player_identity.mjs';
+import {
+    AERO_LIVE_PLAYER_NAME_MAX_CHARS,
+    AERO_LIVE_PLAYER_NAME_MIN_CHARS,
+    normalizeAeroLivePlayerName
+} from './_aero_live_player_identity.mjs';
 
-const AERO_CONSTANTS = getData('AERO_LIVE_SCENE_CONSTANTS');
-const UI = AERO_CONSTANTS.UI;
-const COLORS = AERO_CONSTANTS.COLORS;
-const FONT_FAMILY = 'Pretendard Variable, arial';
+const ASSET = getData('AERO_LIVE_SCENE_CONSTANTS').ASSET;
+const hint = `한글·영문·숫자·밑줄 ${AERO_LIVE_PLAYER_NAME_MIN_CHARS}~${AERO_LIVE_PLAYER_NAME_MAX_CHARS}자`;
 
-/**
- * 프로토타입 시작 시 플레이어 닉네임을 받는 단일 행 DOM form입니다.
- */
+/** 방송 전 닉네임 입력과 한글 조합, 유효성 안내를 맡습니다. */
 export class AeroLiveNicknameComposer {
-    /**
-     * @param {{onSubmit?:(name:string)=>void}} [options={}] - 닉네임 확정 콜백입니다.
-     */
-    constructor(options = {}) {
-        this.onSubmit = typeof options.onSubmit === 'function' ? options.onSubmit : () => {};
+    constructor({ onSubmit = () => {}, onEdit = () => {}, onBack = () => {} } = {}) {
+        this.onSubmit = onSubmit;
+        this.onEdit = onEdit;
+        this.onBack = onBack;
         this.destroyed = false;
         this.visible = false;
         this.compositionActive = false;
@@ -25,109 +24,66 @@ export class AeroLiveNicknameComposer {
         this.#createDom();
     }
 
-    /** @returns {string} 현재 입력한 닉네임 원문입니다. */
     getValue() {
         return this.input?.value || '';
     }
 
-    /** 닉네임 입력 칸으로 키보드 포커스를 이동합니다. */
     focus() {
-        this.input?.focus?.();
-        this.input?.select?.();
+        this.input?.focus({ preventScroll: true });
+        this.input?.select();
     }
 
-    /**
-     * Canvas 모달의 입력 영역과 DOM form을 정렬합니다.
-     * @param {{rect:{x:number,y:number,w:number,h:number},visible:boolean,invalid?:boolean,uiWidth:number,viewportHeight:number}} state - 표시 상태입니다.
-     */
-    sync(state) {
-        if (this.destroyed || !this.form || !state?.rect) {
+    /** 표시 중인 폼만 갱신해 조합 도중 입력값과 선택 영역을 보존합니다. */
+    sync({ visible, rect, invalid, reason, playerName }) {
+        if (this.destroyed || !this.form || !rect) return;
+        if (!visible) {
+            this.form.hidden = true;
+            this.visible = false;
+            this.lastSyncSignature = '';
             return;
         }
-
-        const rect = state.rect;
-        const scaleRatio = Math.max(0.0001, getScaleRatio());
-        const canvasOffset = getCanvasOffset();
-        const insideOverlayHost = this.host?.id === 'overlaylayerhost';
-        const hostOffsetX = insideOverlayHost ? 0 : canvasOffset.x;
-        const hostOffsetY = insideOverlayHost ? 0 : canvasOffset.y;
-        const viewportHeight = Math.max(1, Number(state.viewportHeight) || 720);
-        const uiWidth = Math.max(1, Number(state.uiWidth) || 1280);
-        const borderPixels = Math.max(1, viewportHeight * 0.0022);
-        const cssPixel = (renderPixels) => `${Math.max(0, renderPixels / scaleRatio)}px`;
-        const nextVisible = state.visible === true;
-        const syncSignature = JSON.stringify([
-            nextVisible,
-            state.invalid === true,
-            rect.x,
-            rect.y,
-            rect.w,
-            rect.h,
-            scaleRatio,
-            hostOffsetX,
-            hostOffsetY,
-            uiWidth,
-            viewportHeight
-        ]);
-        if (syncSignature === this.lastSyncSignature) {
-            return;
-        }
-        this.lastSyncSignature = syncSignature;
-
+        const scale = Math.max(0.0001, getScaleRatio());
+        const offset = this.host.id === 'overlaylayerhost' ? { x: 0, y: 0 } : getCanvasOffset();
+        const signature = [rect.x, rect.y, rect.w, rect.h, scale, offset.x, offset.y, Boolean(invalid), reason].join('|');
+        if (signature === this.lastSyncSignature) return;
+        this.lastSyncSignature = signature;
         Object.assign(this.form.style, {
-            display: nextVisible ? 'grid' : 'none',
-            left: `${hostOffsetX + rect.x / scaleRatio}px`,
-            top: `${hostOffsetY + rect.y / scaleRatio}px`,
-            width: `${rect.w / scaleRatio}px`,
-            height: `${rect.h / scaleRatio}px`,
-            gridTemplateColumns: `minmax(0, 1fr) ${Math.max(86, uiWidth * 0.085) / scaleRatio}px`,
-            borderWidth: cssPixel(borderPixels),
-            borderRadius: cssPixel(viewportHeight * UI.PANEL_RADIUS_WH / 100),
-            borderColor: state.invalid ? COLORS.NEGATIVE : COLORS.AQUA,
-            boxShadow: `0 ${cssPixel(viewportHeight * 0.008)} ${cssPixel(viewportHeight * 0.024)} ${COLORS.GLASS_SHADOW}`
+            left: `${offset.x + rect.x / scale}px`,
+            top: `${offset.y + rect.y / scale}px`,
+            width: `${rect.w / scale}px`,
+            height: `${rect.h / scale}px`
         });
-        Object.assign(this.input.style, {
-            padding: `0 ${cssPixel(uiWidth * 0.014)}`,
-            font: `800 ${cssPixel(viewportHeight * UI.BODY_FONT_WH / 100 * 1.08)} ${FONT_FAMILY}`,
-            lineHeight: cssPixel(Math.max(1, rect.h - borderPixels * 2))
-        });
-        Object.assign(this.submitButton.style, {
-            font: `900 ${cssPixel(viewportHeight * UI.BODY_FONT_WH / 100)} ${FONT_FAMILY}`
-        });
-
-        if (nextVisible && !this.visible) {
-            const focusInput = () => {
-                if (!this.destroyed && this.visible) {
-                    this.focus();
-                }
-            };
-            if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
-                window.requestAnimationFrame(focusInput);
-            } else {
-                focusInput();
-            }
+        this.#showError(invalid ? reason || '닉네임을 확인해 주세요.' : '');
+        if (!this.visible) {
+            this.form.hidden = false;
+            this.visible = true;
+            this.input.value = playerName || '';
+            this.#updateCount();
+            requestAnimationFrame(() => {
+                if (!this.destroyed && this.visible) this.focus();
+            });
         }
-        this.visible = nextVisible;
     }
 
-    /** form과 콜백 참조를 완전히 정리합니다. */
+    #showError(reason) {
+        this.input.setAttribute('aria-invalid', String(!!reason));
+        this.help.textContent = reason || hint;
+    }
+
+    #updateCount() {
+        const count = Array.from(normalizeAeroLivePlayerName(this.input.value)).length;
+        this.counter.textContent = `${count} / ${AERO_LIVE_PLAYER_NAME_MAX_CHARS}`;
+    }
+
     destroy() {
-        if (this.destroyed) {
-            return;
-        }
+        if (this.destroyed) return;
         this.destroyed = true;
-        if (this.form?.parentNode) {
-            this.form.parentNode.removeChild(this.form);
-        }
-        this.form = null;
-        this.host = null;
-        this.input = null;
-        this.submitButton = null;
+        this.form?.remove();
+        this.form = this.host = this.help = this.counter = this.input = this.submitButton = null;
         this.compositionActive = false;
         this.compositionSubmitSuppressed = false;
         this.compositionSuppressionGeneration += 1;
-        this.lastSyncSignature = '';
-        this.onSubmit = () => {};
+        this.onSubmit = this.onEdit = this.onBack = () => {};
     }
 
     /** IME 확정 이벤트와 같은 macrotask의 form 제출을 한 번 억제합니다. @private */
@@ -145,79 +101,48 @@ export class AeroLiveNicknameComposer {
         }, 0);
     }
 
-    /** form, 입력과 확정 버튼을 문서에 연결합니다. @private */
     #createDom() {
-        if (typeof document === 'undefined' || typeof document.createElement !== 'function') {
-            return;
-        }
-        this.host = typeof document.getElementById === 'function'
-            ? (document.getElementById('overlaylayerhost') || document.body)
-            : document.body;
-        if (!this.host) {
-            return;
-        }
-
+        if (typeof document === 'undefined' || !document.createElement) return;
+        this.host = document.getElementById('overlaylayerhost') || document.body;
+        if (!this.host) return;
         this.form = document.createElement('form');
-        this.form.className = 'aero-live-nickname-composer';
-        this.form.setAttribute('aria-label', 'I Can Fix Her! 플레이어 닉네임 설정');
-        Object.assign(this.form.style, {
-            position: 'absolute',
-            zIndex: '3',
-            display: 'none',
-            alignItems: 'stretch',
-            boxSizing: 'border-box',
-            overflow: 'hidden',
-            pointerEvents: 'auto',
-            background: 'linear-gradient(180deg, rgba(14,57,84,0.78), rgba(7,35,59,0.68))',
-            backdropFilter: 'blur(22px) saturate(150%)',
-            WebkitBackdropFilter: 'blur(22px) saturate(150%)',
-            borderStyle: 'solid',
-            fontFamily: FONT_FAMILY
-        });
-
-        this.input = document.createElement('input');
-        this.input.type = 'text';
+        this.form.className = 'aero-live-nickname-composer aero-entry';
+        this.form.hidden = true;
+        this.form.setAttribute('aria-labelledby', 'aero-name-heading');
+        this.form.innerHTML = `
+            <img alt="" class="aero-headset" width="110" height="110">
+            <h2 id="aero-name-heading"><label for="aero-player-name">방송 닉네임</label></h2>
+            <div class="aero-name-line">
+                <span class="aero-name-field">
+                    <input type="text" id="aero-player-name" aria-label="플레이어 닉네임"
+                        aria-describedby="aero-name-help" autocomplete="off" spellcheck="false"
+                        enterkeyhint="done" placeholder="닉네임을 입력하세요">
+                    <span class="aero-name-count" aria-hidden="true"></span>
+                </span>
+                <button type="submit" aria-label="닉네임 확정" class="aero-entry-next">다음
+                    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h12M9 3l5 5-5 5"/></svg>
+                </button>
+            </div>
+            <span id="aero-name-help" role="status"></span>
+            <button type="button" class="aero-entry-back">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M14 8H2m5-5L2 8l5 5"/></svg>방송실로
+            </button>`;
+        this.form.querySelector('img').src = ASSET.HEADSET_PATH;
+        this.input = this.form.querySelector('input');
         this.input.maxLength = AERO_LIVE_PLAYER_NAME_MAX_CHARS;
-        this.input.placeholder = '방송에서 사용할 닉네임';
-        this.input.autocomplete = 'off';
-        this.input.spellcheck = false;
-        this.input.enterKeyHint = 'done';
-        this.input.setAttribute('aria-label', '플레이어 닉네임');
-        Object.assign(this.input.style, {
-            display: 'block',
-            minWidth: '0',
-            width: '100%',
-            boxSizing: 'border-box',
-            border: '0',
-            outline: 'none',
-            color: COLORS.GLASS_WHITE,
-            caretColor: COLORS.AQUA,
-            background: 'rgba(5,27,43,0.34)',
-            whiteSpace: 'nowrap',
-            textOverflow: 'ellipsis',
-            overflow: 'hidden',
-            appearance: 'none'
+        this.submitButton = this.form.querySelector('[type=submit]');
+        this.help = this.form.querySelector('#aero-name-help');
+        this.counter = this.form.querySelector('.aero-name-count');
+        this.form.querySelector('.aero-entry-back').addEventListener('click', () => this.onBack());
+        this.input.addEventListener('input', () => {
+            this.#updateCount();
+            if (this.input.getAttribute('aria-invalid') === 'true') {
+                this.#showError('');
+                this.onEdit();
+            }
         });
-
-        this.submitButton = document.createElement('button');
-        this.submitButton.type = 'submit';
-        this.submitButton.textContent = '시작하기';
-        this.submitButton.setAttribute('aria-label', '닉네임 확정');
-        Object.assign(this.submitButton.style, {
-            border: '0',
-            outline: 'none',
-            color: COLORS.INK,
-            background: 'linear-gradient(180deg, #79F5E7 0%, #42E0D0 55%, #33CDBF 100%)',
-            boxShadow: `inset 0 1px 0 ${COLORS.GLASS_HIGHLIGHT || COLORS.GLASS_WHITE}`,
-            cursor: 'pointer',
-            fontWeight: '900'
-        });
-
-        this.form.append(this.input, this.submitButton);
-        for (const eventName of ['mousedown', 'mouseup', 'click']) {
-            this.form.addEventListener(eventName, (event) => {
-                event.stopPropagation();
-            });
+        for (const name of ['mousedown', 'click']) {
+            this.form.addEventListener(name, event => event.stopPropagation());
         }
         this.form.addEventListener('submit', (event) => {
             event.preventDefault();

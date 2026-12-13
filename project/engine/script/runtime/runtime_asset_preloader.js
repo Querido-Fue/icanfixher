@@ -6,6 +6,7 @@ const AERO_WALLPAPER = AERO_ASSETS.WALLPAPER || {};
 
 const IMAGE_PATHS = Object.freeze([
     TITLE_SCENE_CONSTANTS.POSTER.overview,
+    AERO_ASSETS.HEADSET_PATH,
     AERO_ASSETS.TOPIC_SELECT_ARTWORK?.PATH,
     AERO_WALLPAPER.BASE_PATH,
     AERO_WALLPAPER.NORMAL_PATH,
@@ -77,18 +78,18 @@ export async function preloadRuntimeAssets() {
     const total = tasks.length;
     let completed = 0;
     let failed = 0;
-    updateProgress(0, total, '방송 리소스를 준비하고 있습니다.');
+    updateProgress(0, total, '방송 준비 중');
 
     await Promise.all(tasks.map(async (task) => {
         const result = await task();
         if (!result.ok) failed += 1;
         completed += 1;
-        updateProgress(completed, total, `방송 리소스 ${completed}/${total} 준비 중`);
+        updateProgress(completed, total, '방송 준비 중');
     }));
 
     updateProgress(total, total, failed > 0
         ? '일부 선택 리소스를 불러오지 못했습니다. 대체 화면으로 시작합니다.'
-        : '방송 준비를 마쳤습니다.');
+        : '방송 준비 완료');
     return { total, failed };
 }
 
@@ -104,6 +105,12 @@ export function completeRuntimeLoading() {
 export function showRuntimeLoadingError(message) {
     const elements = getLoadingElements();
     if (elements.message) elements.message.textContent = message;
-    if (elements.progressText) elements.progressText.textContent = '재시도 필요';
+    const button = document.getElementById('loading-retry');
+    if (button) {
+        button.hidden = false;
+        button.onclick = () => window.location.reload();
+        button.focus();
+    }
+    if (elements.progressText) elements.progressText.textContent = '';
     if (elements.progress) elements.progress.setAttribute('aria-valuetext', '초기화 실패');
 }

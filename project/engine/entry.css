@@ -1,0 +1,417 @@
+/* 방송 준비 UI. 유리 굴절은 게임의 배경 패스에서 처리하고 입력·선택은 네이티브 요소로 유지합니다. */
+.aero-entry {
+    position: absolute;
+    box-sizing: border-box;
+    margin: 0;
+    z-index: 3;
+    color-scheme: light;
+    font-family: 'Pretendard Variable', 'Malgun Gothic', sans-serif;
+    color: #103854;
+    letter-spacing: -.022em;
+    -webkit-user-select: none;
+    user-select: none;
+}
+.aero-entry[hidden] { display: none !important; }
+.aero-entry h2, .aero-entry button { margin: 0; padding: 0; }
+.aero-entry button {
+    appearance: none;
+    font: inherit;
+    color: inherit;
+    border: none;
+    background: none;
+    cursor: inherit;
+    touch-action: manipulation;
+    letter-spacing: inherit;
+    -webkit-tap-highlight-color: transparent;
+}
+.aero-entry button:focus-visible { outline: 3px solid #073a66; outline-offset: 2px; }
+.aero-entry svg {
+    width: 1em;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.9;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    flex-shrink: 0;
+}
+.aero-live-nickname-composer, .aero-topic-sheet {
+    background: radial-gradient(ellipse 125% 54% at 24% -34%, #fff 66%, #fff4 94%, transparent 95%),
+        linear-gradient(160deg, #d6f6ffb8, #ffffffb0 49%, #abf2ffc2);
+    border-radius: var(--rounding);
+    box-shadow: inset 0 0 0 1px #fff, inset 0 2px 4px #fff, inset 0 -3px 6px #40b8e384,
+        0 0 0 1px #0e62818a, 0 6px 24px #0539604d;
+}
+.aero-live-nickname-composer {
+    container-type: size;
+    --rounding: clamp(10px, 1.2vw, 28px);
+    display: flex;
+    align-items: center;
+    flex-direction: column;
+    pointer-events: auto;
+}
+.aero-headset {
+    position: absolute;
+    width: auto;
+    height: 40cqh;
+    top: -21cqh;
+    filter: drop-shadow(0 1.35cqh 1.7cqh #0c4a6e69);
+}
+.aero-live-nickname-composer h2 {
+    margin-top: 24cqh;
+    font-size: 10.8cqh;
+    line-height: 1.12;
+    font-weight: 750;
+    letter-spacing: -.04em;
+    color: #092f50;
+    text-shadow: 0 1px 1px #fff;
+}
+.aero-name-line {
+    display: flex;
+    align-items: stretch;
+    gap: 3.7cqh;
+    width: 87%;
+    height: 19.5cqh;
+    margin-top: 8.4cqh;
+}
+.aero-name-field {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    box-sizing: border-box;
+    min-width: 0;
+    border: 1px solid #6594af;
+    border-radius: 3.6cqh;
+    background: linear-gradient(white, #f8ffff);
+    box-shadow: 0 1px #fff, inset 0 2px 4px #22537940;
+}
+.aero-name-field:focus-within {
+    border-color: #067fbb;
+    box-shadow: 0 0 0 1px #f5ffff, 0 0 0 3px #0ea8df4f, 0 0 12px #29b7fb57, inset 0 2px 4px #1c62802b;
+}
+.aero-name-field:has([aria-invalid=true]) {
+    border-color: #ac1b31;
+    box-shadow: 0 0 0 2px #ff4e673b, inset 0 2px 3px #ac1b3121;
+}
+.aero-live-nickname-composer input {
+    flex: 1;
+    box-sizing: border-box;
+    height: 100%;
+    min-width: 0;
+    padding-inline: 5.8cqh 1.2cqh;
+    color: #092f50;
+    caret-color: #04649d;
+    background: transparent;
+    font: 580 7.1cqh 'Pretendard Variable', sans-serif;
+    border: none;
+    outline: none;
+    appearance: none;
+    cursor: text;
+}
+.aero-live-nickname-composer input::placeholder { color: #597786; font-weight: 470; opacity: 1; }
+.aero-name-count {
+    white-space: nowrap;
+    color: #476b80;
+    font-weight: 530;
+    font-size: 5.2cqh;
+    font-variant-numeric: tabular-nums;
+    padding-inline: .5cqh 5.1cqh;
+}
+.aero-entry .aero-entry-next {
+    flex: 0 0 23%;
+    font-weight: 720;
+    font-size: 7cqh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .5em;
+    color: #fff;
+    text-shadow: 0 1px 2px #003650;
+    border: 1px solid #005b8a;
+    border-radius: 3.6cqh;
+    background: radial-gradient(ellipse 65% 73% at 50% 116%, #55ffffbd, transparent 95%),
+        linear-gradient(#62d8f1, #1887bc 48%, #00649d 51%, #039abb);
+    box-shadow: inset 0 1px 3px #fff, inset 0 -1px #06688c, 0 .55cqh 1.14cqh #16547850;
+}
+.aero-entry-next svg { width: .87em; stroke-width: 2.1; }
+.aero-entry-next:hover { filter: brightness(1.11) saturate(1.14); }
+.aero-entry-next:active { filter: brightness(.9); box-shadow: inset 0 2px 6px #024461; }
+#aero-name-help {
+    display: block;
+    margin-top: 4.5cqh;
+    width: 86%;
+    font-size: 5.9cqh;
+    font-weight: 540;
+    text-align: left;
+    line-height: 1.16;
+    letter-spacing: -.02em;
+    color: #315975;
+}
+.aero-live-nickname-composer:has([aria-invalid=true]) #aero-name-help { color: #9f1930; font-weight: 675; }
+.aero-entry .aero-entry-back {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin-top: auto;
+    margin-bottom: 4cqh;
+    padding: 2cqh 4cqh;
+    gap: .35em;
+    font-weight: 620;
+    font-size: 5.8cqh;
+    color: #24597d;
+    border-radius: 4cqh;
+}
+.aero-entry-back:hover { background: #ffffff8f; color: #004688; }
+
+/* 원본 스프라이트의 손 위에 현재 방송 아이콘을 표시합니다. */
+.aero-topic-picker {
+    inset: 0;
+    container-type: size;
+    overflow: hidden;
+    pointer-events: none;
+}
+.aero-topic-art {
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    height: 87%;
+    aspect-ratio: 1.5;
+}
+.aero-topic-art > img {
+    display: block;
+    width: 100%;
+    /* 손과 머리 사이 투명한 여백의 경계를 따라 원래 비율로 표시합니다. */
+    clip-path: polygon(53% 0, 100% 0, 100% 100%, 30% 100%, 30% 67.23%, 53% 67.23%);
+}
+.aero-topic-preview, .aero-topic-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.aero-topic-preview {
+    position: absolute;
+    width: 24%;
+    height: 25.4%;
+    left: 26.4%;
+    bottom: 34.5%;
+    filter: drop-shadow(0 .8cqh .94cqh #045f9657);
+    animation: aero-float 4s ease-in-out infinite;
+}
+.aero-topic-sprite {
+    display: block;
+    position: relative;
+    height: 100%;
+    flex: none;
+    overflow: hidden;
+}
+.aero-topic-preview .aero-topic-sprite { animation: aero-preview .21s ease-out; }
+.aero-topic-sprite img { position: absolute; display: block; }
+@keyframes aero-preview {
+    from { opacity: .2; transform: translateY(8%) scale(.88); }
+}
+@keyframes aero-float {
+    50% { transform: translateY(-3%); }
+}
+.aero-topic-sheet {
+    position: absolute;
+    left: var(--panel-x);
+    top: var(--panel-y);
+    width: var(--panel-w);
+    height: var(--panel-h);
+    --rounding: 2.15cqh;
+    --u: 1cqh;
+    pointer-events: auto;
+}
+.aero-topic-sheet header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: var(--head);
+    padding-inline: 5.5% 4.4%;
+    gap: 3%;
+}
+.aero-topic-sheet h2 {
+    font-weight: 755;
+    font-size: calc(4.02 * var(--u));
+    line-height: 1.1;
+    color: #082d4c;
+    text-shadow: 0 1px 2px white;
+    letter-spacing: -.042em;
+    white-space: nowrap;
+}
+.aero-entry .aero-rename {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: .56em;
+    min-width: 0;
+    max-width: 49%;
+    font-size: calc(2.16 * var(--u));
+    color: #09436a;
+    font-weight: 640;
+    padding: .46em .78em;
+    border: 1px solid #5ca2bb9c;
+    border-radius: 999em;
+    background: linear-gradient(#ffffffbc, #c9efff73);
+    box-shadow: 0 1px 2px #fffd, inset 0 1px #fff;
+}
+.aero-rename span { text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+.aero-rename svg { width: .92em; color: #075a83; }
+.aero-rename:hover { background: white; }
+.aero-topic-list {
+    box-sizing: border-box;
+    position: absolute;
+    left: var(--inset);
+    right: var(--inset);
+    top: var(--head);
+    height: var(--list-height);
+    display: grid;
+    grid-auto-rows: minmax(0, 1fr);
+    gap: var(--gutter);
+}
+.aero-entry .aero-topic-row {
+    display: grid;
+    align-items: center;
+    grid-template-columns: 21% minmax(0, 1fr) auto auto;
+    gap: 2.6%;
+    padding-inline: 1.5% 3.8%;
+    border-radius: calc(1.46 * var(--u));
+    border: 1px solid #78b2ca;
+    text-align: left;
+    box-shadow: inset 0 1px #fff, 0 1px 1px #fff8, inset 0 -2px 4px #a0dcf04d;
+    background: linear-gradient(180deg, #ffffffde, #e3f5ffcf 49%, #def3ffe0 51%, #f8ffffe3);
+    color: #10334f;
+    transition: box-shadow 150ms, transform 120ms;
+}
+.aero-topic-icon {
+    height: 82%;
+    align-self: center;
+    min-height: 0;
+}
+.aero-topic-copy { display: flex; flex-direction: column; gap: calc(.58 * var(--u)); }
+.aero-topic-copy strong {
+    font-size: calc(3.06 * var(--u));
+    font-weight: 745;
+    letter-spacing: -.04em;
+}
+.aero-topic-copy span {
+    font-size: calc(2.07 * var(--u));
+    line-height: 1.18;
+    color: #365873;
+    font-weight: 495;
+    word-break: keep-all;
+}
+.aero-topic-row kbd {
+    display: grid;
+    place-items: center;
+    font: 670 calc(1.97 * var(--u))/1 'Pretendard Variable', sans-serif;
+    height: 1.72em;
+    aspect-ratio: 1.04;
+    border: 1px solid #90b6c8;
+    border-radius: .42em;
+    color: #315d75;
+    background: linear-gradient(#fff, #dcecf8 80%);
+    box-shadow: inset 0 1px #fff, 0 .12em 0 #789db3;
+}
+.aero-topic-row svg { width: calc(2.28 * var(--u)); color: #4486a6; stroke-width: 2.35; }
+.aero-topic-row.current {
+    color: #fff;
+    text-shadow: 0 1px 1px #004063;
+    border-color: #00588c;
+    background: radial-gradient(ellipse 82% 62% at 70% 129%, #77fff3, transparent),
+        linear-gradient(#229cd1, #087cb7 49%, #005e9b 50%, #0b88ae);
+    box-shadow: inset 0 1px 3px #fff, inset 0 -1px #69d7e2, 0 0 0 1px #fff, 0 2px 8px #05598380;
+}
+.aero-topic-row.current .aero-topic-copy span,
+.aero-topic-row.current svg { color: #f3ffff; }
+.aero-topic-row.current kbd { text-shadow: 0 1px white; border-color: #fff; box-shadow: 0 .12em 0 #0b5c7a; }
+.aero-topic-row.current .aero-topic-icon { filter: drop-shadow(0 1px 2px #025); }
+.aero-topic-row:active { transform: scale(.986); }
+.no-art .aero-topic-icon, .no-art .aero-topic-art { visibility: hidden; }
+
+@media (max-width: 760px), (max-height: 425px) {
+    .aero-live-nickname-composer, .aero-topic-sheet {
+        backdrop-filter: blur(15px) saturate(140%);
+        background-color: #c5edf8cf;
+    }
+    .aero-live-nickname-composer {
+        width: min(475px, 92vw) !important;
+        height: min(226px, 70dvh) !important;
+        top: 54dvh !important;
+        left: 50vw !important;
+        position: fixed;
+        transform: translate(-50%, -50%);
+    }
+    .aero-topic-sheet { left: 3%; width: 44.5%; }
+    .aero-topic-row kbd { display: none; }
+    .aero-entry .aero-topic-row { grid-template-columns: 23% minmax(0,1fr) auto; }
+    .aero-topic-copy span { font-size: calc(2.55 * var(--u)); }
+    .aero-topic-copy strong { font-size: calc(3.5 * var(--u)); }
+    .aero-entry .aero-rename { font-size: calc(2.65 * var(--u)); }
+}
+@media (max-aspect-ratio: 11/10) {
+    #overlaylayerhost:has(.aero-entry:not([hidden]))::before {
+        content: '';
+        position: fixed;
+        inset: 0;
+        background: linear-gradient(160deg, #215b8f40, #8ceeff40),
+            center / cover url('../asset/image/aero_live/wallpaper/summer_bay.png');
+        z-index: -1;
+        pointer-events: none;
+    }
+    #overlaylayerhost:has(.aero-entry:not([hidden])) .aero-live-wallpaper {
+        position: fixed !important;
+        left: 50% !important;
+        top: 50% !important;
+        width: 177.77778dvh !important;
+        height: 100dvh !important;
+        transform: translate(-50%, -50%) !important;
+    }
+    .aero-topic-picker {
+        position: fixed;
+        inset: 0;
+    }
+    .aero-topic-art { top: 0; height: min(50dvh, 94vw); }
+    .aero-topic-preview { top: 32%; left: 32%; width: 22%; height: 26%; }
+    .aero-live-nickname-composer {
+        width: min(550px, 92vw) !important;
+        height: min(260px, 70dvh) !important;
+        top: 54dvh !important;
+        left: 50vw !important;
+        position: fixed;
+        transform: translate(-50%, -50%);
+        backdrop-filter: blur(15px) saturate(140%);
+        background-color: #c5edf8cf;
+    }
+    .aero-topic-sheet {
+        --u: min(.85dvh, 1.7vw, 10px);
+        --head: 14%;
+        --inset: 3%;
+        --gutter: 1.7%;
+        --list-height: 83%;
+        left: 4%;
+        top: auto;
+        bottom: 3%;
+        width: 92%;
+        height: min(70dvh, 124vw);
+        backdrop-filter: blur(14px);
+        background-color: #d3f2fbcd;
+    }
+    .aero-entry .aero-topic-row { grid-template-columns: 21% minmax(0,1fr) auto; }
+    .aero-topic-row kbd { display: none; }
+    .aero-topic-icon { height: min(85%, 14vw); }
+    .aero-topic-copy span { font-size: calc(2.2 * var(--u)); }
+    .aero-topic-copy strong { font-size: calc(3.1 * var(--u)); }
+    .aero-entry .aero-rename { font-size: calc(2.2 * var(--u)); }
+}
+@media (max-width: 478px) {
+    .aero-live-nickname-composer { height: min(230px, 70dvh) !important; }
+    .aero-name-line { width: 91%; gap: 2.6cqh; }
+    .aero-live-nickname-composer input { padding-left: 4cqh; font-size: 16px; }
+    .aero-name-count { padding-right: 3.5cqh; }
+    .aero-entry .aero-entry-next { gap: .26em; }
+    #aero-name-help { width: 90%; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .aero-topic-preview, .aero-topic-preview .aero-topic-sprite { animation: none; }
+    .aero-topic-row { transition: none; }
+}

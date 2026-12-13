@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 144" fill="none">
+  <defs>
+    <radialGradient id="rim" cx=".57" cy=".35" r=".7">
+      <stop stop-color="white"/><stop offset=".82" stop-color="#c9faff"/>
+      <stop offset=".91" stop-color="#69bad5"/><stop offset="1" stop-color="#156294"/>
+    </radialGradient>
+    <radialGradient id="sea" cx=".47" cy="1.04" r="1.1">
+      <stop stop-color="#f7ff90"/><stop offset=".19" stop-color="#4bf3da"/>
+      <stop offset=".43" stop-color="#019edd"/><stop offset=".71" stop-color="#0055a8"/>
+      <stop offset=".9" stop-color="#36b2ec"/><stop offset="1" stop-color="#bcfffe"/>
+    </radialGradient>
+    <linearGradient id="highlight" x2=".2" y2="1">
+      <stop stop-color="white"/><stop offset=".65" stop-color="white" stop-opacity=".24"/>
+      <stop offset="1" stop-color="white" stop-opacity=".06"/>
+    </linearGradient>
+    <linearGradient id="steel" x2="1" y2=".16">
+      <stop stop-color="#348bb1"/><stop offset=".07" stop-color="#deffff"/>
+      <stop offset=".23" stop-color="#fcffff"/><stop offset=".65" stop-color="#adc5da"/>
+      <stop offset=".92" stop-color="white"/><stop offset="1" stop-color="#77d2dd"/>
+    </linearGradient>
+    <linearGradient id="pad" x2=".87" y2=".46">
+      <stop stop-color="#6bcfe0"/><stop offset=".46" stop-color="#224869"/>
+      <stop offset=".86" stop-color="#081838"/><stop offset="1" stop-color="#386287"/>
+    </linearGradient>
+    <linearGradient id="shell" x2=".6" y2="1">
+      <stop stop-color="white"/><stop offset=".35" stop-color="#d2f4ff"/>
+      <stop offset=".68" stop-color="#8eaec8"/><stop offset=".88" stop-color="#e1ffff"/>
+      <stop offset="1" stop-color="#6091ad"/>
+    </linearGradient>
+    <radialGradient id="lamp" cx=".38" cy=".24" r=".77">
+      <stop stop-color="white"/><stop offset=".28" stop-color="#e4ff66"/>
+      <stop offset=".67" stop-color="#86cb0a"/><stop offset="1" stop-color="#368000"/>
+    </radialGradient>
+    <g id="ear">
+      <path d="M29 70Q15 82 31 99L43 95 39 68Z" fill="url(#steel)" stroke="#233e62" stroke-width="1.4"/>
+      <rect x="29" y="65" width="14" height="35" rx="6" fill="url(#shell)" stroke="#5883a7"/>
+      <rect x="36" y="61" width="16" height="43" rx="8" fill="url(#pad)" stroke="#0c375a" stroke-width="1.4"/>
+      <path d="M39 96V69Q39 65 43 64" stroke="#ceffff" opacity=".62" stroke-linecap="round"/>
+      <path d="M32 93V71" stroke="white" stroke-width="2" opacity=".9" stroke-linecap="round"/>
+      <path d="M27 80v6" stroke="#94f72e" stroke-width="2" stroke-linecap="round"/>
+    </g>
+  </defs>
+  <circle cx="72" cy="72" r="69" fill="url(#rim)" stroke="#fff" stroke-width="2"/>
+  <circle cx="72" cy="72" r="63" fill="url(#sea)" stroke="#245e94" stroke-width="1.5"/>
+  <path d="M17 51C42-14 121 11 127 54 107 75 33 76 17 51Z" fill="url(#highlight)"/>
+  <path d="M19 101Q77 152 125 98" stroke="#d0fffe" stroke-width="1.8" opacity=".47"/>
+  <path d="M32 80V73a40 43 0 0 1 80 0v10" stroke="#06285b" stroke-width="13" opacity=".48"/>
+  <path d="M32 78V70a40 41 0 0 1 80 0v8" stroke="#184572" stroke-width="11"/>
+  <path d="M32 78V69a40 41 0 0 1 80 0v9" stroke="url(#steel)" stroke-width="8"/>
+  <path d="M29 60C37 21 86 12 107 46" stroke="white" stroke-opacity=".85" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M49 45C62 33 80 33 94 45" stroke="#16426f" stroke-width="6" stroke-linecap="round"/>
+  <path d="M49 43C62 31 80 31 94 43" stroke="#70a2be" stroke-width="2.2" stroke-linecap="round"/>
+  <use href="#ear" transform="rotate(-12 39 82)"/>
+  <use href="#ear" transform="translate(144) scale(-1 1) rotate(-12 39 82)"/>
+  <path d="M110 88Q107 113 73 113" stroke="#15547d" stroke-width="6" stroke-linecap="round"/>
+  <path d="M110 87Q107 112 73 112" stroke="url(#steel)" stroke-width="3"/>
+  <rect x="61" y="106" width="23" height="12" rx="6" fill="url(#pad)" stroke="#165781"/>
+  <circle cx="68" cy="112" r="4" fill="url(#lamp)"/>
+  <ellipse cx="42" cy="24" rx="14" ry="4.4" fill="white" opacity=".83" transform="rotate(-31 42 24)"/>
+</svg>

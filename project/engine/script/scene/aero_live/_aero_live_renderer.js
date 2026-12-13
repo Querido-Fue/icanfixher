@@ -39,7 +39,6 @@ const COMPATIBILITY_JAMO_BY_CONJOINING = Object.freeze({
     'ᅭ': 'ㅛ', 'ᅮ': 'ㅜ', 'ᅯ': 'ㅝ', 'ᅰ': 'ㅞ', 'ᅱ': 'ㅟ', 'ᅲ': 'ㅠ',
     'ᅳ': 'ㅡ', 'ᅴ': 'ㅢ', 'ᅵ': 'ㅣ'
 });
-const TOPIC_ACCENTS = Object.freeze(['#42E0D0', '#62D65B', '#FFD65A', '#FF8AA1', '#7B9CFF']);
 const CORE_COLORS = Object.freeze({
     kick: COLORS.NEGATIVE,
     delete: COLORS.WARNING,
@@ -491,8 +490,8 @@ export class AeroLiveRenderer {
         this.#ensureGlassSession();
         this.#backdrop();
         this.#syncGlassBackdropRevision();
-        if (context.mode === 'nickname') this.#nickname();
-        else if (context.mode === 'topicSelect') this.#topics();
+        if (context.mode === 'nickname') this.#entryGlass(context.layout.nicknamePanel);
+        else if (context.mode === 'topicSelect') this.#entryGlass(context.layout.topicPanel);
         else if (context.mode === 'results') this.#results();
         else this.#live();
         this.#toast();
@@ -576,6 +575,7 @@ export class AeroLiveRenderer {
         };
         this.donationAlertEventKey = '';
         this.donationAlertStartedAt = 0;
+        this.glassSession?.effectSurface?.canvas?.classList?.remove('aero-live-wallpaper');
         this.glassSession?.release?.();
         this.glassSession = null;
         this.glassSessionInitialized = true;
@@ -592,6 +592,9 @@ export class AeroLiveRenderer {
         }
         this.glassSessionInitialized = true;
         this.glassSession = this.#createGlassSession();
+        this.glassSession?.effectSurface?.canvas?.classList?.add('aero-live-wallpaper');
+        this.portrait = globalThis.matchMedia?.('(max-aspect-ratio: 11/10)');
+        this.smallScreen = globalThis.matchMedia?.('(max-width: 760px), (max-height: 425px)');
         this.contentLayer = this.glassSession?.uiLayerId || 'ui';
     }
 
@@ -743,6 +746,21 @@ export class AeroLiveRenderer {
         return this.heroAssetRecords.find((record) => record.ready && record.image) || null;
     }
 
+    /** 세로 화면에서는 한가운데 잘라서 채운 배경의 실제 좌표계로 마우스를 변환합니다. */
+    #wallpaperPointer() {
+        const c = this.context;
+        const pointer = c.wallpaperPointer;
+        if (!pointer || !this.portrait?.matches || (c.mode !== 'nickname' && c.mode !== 'topicSelect')) {
+            return pointer || null;
+        }
+        const scale = window.innerHeight * getScaleRatio() / c.WH;
+        return {
+            x: c.WW / 2 + (pointer.x - c.WW / 2) / scale,
+            y: c.WH / 2 + (pointer.y - c.WH / 2) / scale,
+            leftDown: pointer.leftDown
+        };
+    }
+
     /** 이식한 WebGL wallpaper 또는 안전한 정적·절차식 폴백 backdrop을 그립니다. @private */
     #backdrop() {
         const c = this.context;
@@ -755,7 +773,7 @@ export class AeroLiveRenderer {
                 effectPass: this.wallpaperEffectPass,
                 elapsedSeconds: Math.max(0, number(c.elapsedVisualSeconds)),
                 deltaSeconds: Math.max(0, number(c.deltaVisualSeconds)),
-                pointer: c.wallpaperPointer || null,
+                pointer: this.#wallpaperPointer(),
                 viewport: c.layout?.backdrop || {
                     x: 0,
                     y: 0,
@@ -932,246 +950,16 @@ export class AeroLiveRenderer {
         });
     }
 
-    /** 프로토타입 시작 전 로컬 닉네임 입력 안내를 그립니다. @private */
-    #nickname() {
-        const c = this.context;
-        const rect = c.layout.nicknamePanel;
-        const center = c.UIOffsetX + c.UIWW / 2;
-        this.#label('I Can Fix Her!', center, c.WH * .1, this.#size(UI.TITLE_FONT_WH), COLORS.INK, {
-            align: 'center',
-            weight: 950,
-            shadowBlur: 4,
-            shadowColor: 'rgba(66,224,208,0.24)'
-        });
+    /** 입력과 주제 선택은 네이티브 컨트롤로 표시하고 뒤의 유리만 셰이더에서 합성합니다. */
+    #entryGlass(rect) {
+        if (!rect || this.portrait?.matches || this.smallScreen?.matches) return;
         this.#panel(rect, {
-            fill: COLORS.GLASS_FILL_STRONG,
-            stroke: c.nicknameInvalid ? COLORS.NEGATIVE : COLORS.GLASS_BORDER,
-            edgeColor: c.nicknameInvalid ? COLORS.NEGATIVE : COLORS.GLASS_HIGHLIGHT,
-            tintColor: COLORS.AQUA,
-            tintStrength: .07,
-            edgeStrength: c.nicknameInvalid ? .34 : .18,
-            lineWidth: c.nicknameInvalid ? 2 : 1.4,
-            shadowColor: COLORS.GLASS_SHADOW,
-            shadowRadius: c.nicknameInvalid ? 10 : 6
-        });
-        this.#label(
-            '방송에서 사용할 닉네임을 정해 주세요',
-            rect.x + rect.w / 2,
-            rect.y + rect.h * .17,
-            this.#size(UI.SUBTITLE_FONT_WH) * 1.08,
-            COLORS.INK,
-            { align: 'center', weight: 950, maxWidth: rect.w * .86 }
-        );
-        this.#label(
-            c.nicknameInvalid
-                ? '입력 형식을 확인해 주세요 · 한글·영문·숫자·밑줄 2~16자'
-                : '한글·영문·숫자·밑줄 2~16자',
-            rect.x + rect.w / 2,
-            rect.y + rect.h * .49,
-            this.#size(UI.SMALL_FONT_WH),
-            c.nicknameInvalid ? COLORS.NEGATIVE : COLORS.INK_MUTED,
-            { align: 'center', weight: 850, maxWidth: rect.w * .84 }
-        );
-    }
-
-    /** title 원화 위에 다섯 방송 주제 선택 영역을 그립니다. @private */
-    #topics() {
-        const c = this.context;
-        const artwork = this.topicSelectArtwork;
-        const artworkRect = c.layout?.topicArtwork;
-        if (!artwork?.ready || !artwork.image || !artworkRect) {
-            this.#topicCardsFallback();
-            return;
-        }
-
-        this.#drawContent({
-            shape: 'image',
-            image: artwork.image,
-            x: artworkRect.x,
-            y: artworkRect.y,
-            w: artworkRect.w,
-            h: artworkRect.h,
-            smoothing: true,
-            clipRect: c.layout.backdrop
-        });
-
-        const headingX = c.UIOffsetX + Math.max(22 * this.#uiScale(), c.UIWW * .018);
-        const headingWidth = Math.max(150, c.UIWW * .27);
-        this.#label('I Can Fix Her!', headingX, c.WH * .048, this.#size(UI.TITLE_FONT_WH) * .72, COLORS.INK, {
-            weight: 950,
-            shadowBlur: 5,
-            shadowColor: 'rgba(245,254,255,0.78)',
-            maxWidth: headingWidth
-        });
-        this.#label(
-            `${c.playerName || '플레이어'}님, 오늘 방송 주제를 선택해 주세요`,
-            headingX,
-            c.WH * .102,
-            this.#size(UI.SMALL_FONT_WH),
-            COLORS.INK,
-            {
-                weight: 850,
-                maxWidth: headingWidth,
-                shadowBlur: 3,
-                shadowColor: 'rgba(245,254,255,0.72)'
-            }
-        );
-
-        c.topicButtons.forEach((button, index) => {
-            const topic = c.topicSummaries[index] || {};
-            const rect = this.#buttonRect(button);
-            const accent = TOPIC_ACCENTS[index % TOPIC_ACCENTS.length];
-            const hover = button.aeroDisabled ? 0 : clamp(button.hoverValue, 0, 1);
-            const centerX = rect.x + rect.w / 2;
-            const centerY = rect.y + rect.h / 2;
-            const glowRadius = Math.max(rect.w, rect.h) * .55;
-            const chipH = Math.min(rect.h * .22, Math.max(24 * this.#uiScale(), rect.h * .13));
-            const chip = {
-                x: rect.x + rect.w * .14,
-                y: rect.y + rect.h - chipH - rect.h * .055,
-                w: rect.w * .72,
-                h: chipH
-            };
-
-            if (hover > 0) {
-                this.#drawContent({
-                    shape: 'circle',
-                    x: centerX,
-                    y: centerY,
-                    radius: glowRadius,
-                    fill: {
-                        type: 'radial',
-                        x0: centerX,
-                        y0: centerY,
-                        r0: 0,
-                        x1: centerX,
-                        y1: centerY,
-                        r1: glowRadius,
-                        stops: [
-                            { offset: 0, color: 'rgba(255,255,255,0.38)' },
-                            { offset: .42, color: accent },
-                            { offset: 1, color: 'rgba(255,255,255,0)' }
-                        ]
-                    },
-                    alpha: hover * .18
-                });
-                this.#drawContent({
-                    shape: 'roundRect',
-                    ...rect,
-                    radius: Math.min(rect.w, rect.h) * .12,
-                    fill: false,
-                    stroke: COLORS.GLASS_WHITE,
-                    lineWidth: 1 + hover,
-                    alpha: .26 + hover * .5,
-                    shadowBlur: 4 + hover * 10,
-                    shadowColor: accent
-                });
-            }
-
-            this.#drawContent({
-                shape: 'roundRect',
-                ...chip,
-                radius: chip.h / 2,
-                fill: 'rgba(8,48,74,0.68)',
-                stroke: 'rgba(245,254,255,0.72)',
-                lineWidth: 1,
-                alpha: .8 + hover * .16,
-                shadowBlur: 2 + hover * 8,
-                shadowColor: accent
-            });
-            this.#drawContent({
-                shape: 'roundRect',
-                x: chip.x + 1,
-                y: chip.y + 1,
-                w: Math.max(1, chip.w - 2),
-                h: Math.max(2, chip.h * .48),
-                radius: Math.max(2, chip.h / 2 - 1),
-                fill: {
-                    type: 'linear', x1: 0, y1: chip.y, x2: 0, y2: chip.y + chip.h * .48,
-                    stops: [
-                        { offset: 0, color: 'rgba(255,255,255,0.56)' },
-                        { offset: .36, color: 'rgba(255,255,255,0.17)' },
-                        { offset: 1, color: 'rgba(255,255,255,0)' }
-                    ]
-                },
-                alpha: .34 + hover * .2
-            });
-            this.#label(
-                `${index + 1}. ${topic.shortTitle || topic.title || `주제 ${index + 1}`}`,
-                chip.x + chip.w / 2,
-                chip.y + chip.h / 2,
-                Math.min(this.#size(UI.BODY_FONT_WH), chip.h * .48),
-                COLORS.GLASS_WHITE,
-                {
-                    align: 'center',
-                    baseline: 'middle',
-                    weight: 900,
-                    maxWidth: chip.w * .82,
-                    shadowBlur: hover * 4,
-                    shadowColor: accent
-                }
-            );
-        });
-    }
-
-    /** 주제 원화 로드 실패 시 기존 카드 선택 UI를 유지합니다. @private */
-    #topicCardsFallback() {
-        const c = this.context;
-        const center = c.UIOffsetX + c.UIWW / 2;
-        this.#label('I Can Fix Her!', center, c.WH * .095, this.#size(UI.TITLE_FONT_WH), COLORS.INK, {
-            align: 'center', weight: 950, shadowBlur: 4, shadowColor: 'rgba(66,224,208,0.24)'
-        });
-        this.#label(
-            `${c.playerName || '플레이어'}님, 오늘 방송 주제를 선택해 주세요`,
-            center,
-            c.WH * .17,
-            this.#size(UI.BODY_FONT_WH),
-            COLORS.INK,
-            { align: 'center', weight: 850, maxWidth: c.UIWW * .72 }
-        );
-        c.topicButtons.forEach((button, index) => {
-            const topic = c.topicSummaries[index] || {};
-            const rect = this.#buttonRect(button);
-            const accent = TOPIC_ACCENTS[index % TOPIC_ACCENTS.length];
-            this.#panel(rect, {
-                fill: COLORS.GLASS_FILL_STRONG,
-                stroke: accent,
-                edgeColor: COLORS.GLASS_HIGHLIGHT,
-                tintColor: accent,
-                tintStrength: .055,
-                edgeStrength: .18 + button.hoverValue * .06,
-                shadowColor: COLORS.GLASS_SHADOW,
-                shadowRadius: 4 + button.hoverValue * 3,
-                lineWidth: 1.4 + button.hoverValue * .8
-            });
-            const accentBar = { x: rect.x + rect.w * .07, y: rect.y + rect.h * .07, w: rect.w * .86, h: Math.max(7, rect.h * .055) };
-            this.#drawContent({
-                shape: 'roundRect', ...accentBar, radius: 999,
-                fill: {
-                    type: 'linear', x1: accentBar.x, y1: 0, x2: accentBar.x + accentBar.w, y2: 0,
-                    stops: [
-                        { offset: 0, color: accent },
-                        { offset: .48, color: COLORS.GLASS_WHITE },
-                        { offset: 1, color: accent }
-                    ]
-                },
-                shadowBlur: button.hoverValue * 5,
-                shadowColor: accent
-            });
-            const numberRadius = Math.min(rect.w, rect.h) * .095;
-            this.#drawContent({
-                shape: 'circle', x: rect.x + rect.w * .16, y: rect.y + rect.h * .28, radius: numberRadius,
-                fill: accent, stroke: COLORS.GLASS_BORDER, lineWidth: 1.4,
-                shadowBlur: 1 + button.hoverValue * 4, shadowColor: accent
-            });
-            this.#drawContent({
-                shape: 'circle', x: rect.x + rect.w * .16 - numberRadius * .3, y: rect.y + rect.h * .28 - numberRadius * .32,
-                radius: Math.max(2, numberRadius * .14), fill: COLORS.GLASS_WHITE, alpha: .72
-            });
-            this.#label(String(index + 1), rect.x + rect.w * .16, rect.y + rect.h * .28, this.#size(UI.SUBTITLE_FONT_WH), COLORS.GLASS_WHITE, { align: 'center', baseline: 'middle', weight: 950 });
-            this.#label(topic.shortTitle || topic.title || `주제 ${index + 1}`, rect.x + rect.w * .54, rect.y + rect.h * .28, this.#size(UI.SUBTITLE_FONT_WH), COLORS.INK, { align: 'center', baseline: 'middle', weight: 950, maxWidth: rect.w * .58 });
-            this.#wrapped(topic.concept || '특별 방송', rect.x + rect.w * .08, rect.y + rect.h * .47, rect.w * .84, this.#size(UI.BODY_FONT_WH), COLORS.INK, 2, 'center');
-            this.#label(`${topic.beatCount || '-'} BEATS · 약 ${Math.max(1, Math.round(number(topic.estimatedSeconds) / 60))}분`, rect.x + rect.w / 2, rect.y + rect.h * .84, this.#size(UI.SMALL_FONT_WH), COLORS.INK_MUTED, { align: 'center', weight: 750, maxWidth: rect.w * .85 });
+            fill: 'rgba(218,247,255,.48)',
+            tintColor: '#D3F4FF',
+            edgeStrength: .42,
+            shadowColor: 'rgba(3,46,85,.38)',
+            shadowRadius: rect.h * .046,
+            shadowOffsetY: rect.h * .018
         });
     }
 
