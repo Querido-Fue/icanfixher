@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import { GAME_ORIGIN, GAME_PATH } from './worker.mjs';
 
@@ -18,7 +18,9 @@ async function check() {
     assert.deepEqual(await current.json(), version);
     const html = await request(root);
     assert.equal(html.status, 200);
-    assert.match(await html.text(), /<base href="\.\/engine\/">/);
+    const document = await html.text();
+    assert.match(document, /<base href="\.\/engine\/">/);
+    assert.match(document, /src="\.\/script\/main.js"/);
     for (const file of [
         'engine/script/game_main.js', 'engine/script/scene/title/_studio_room.js',
         'engine/script/scene/aero_live/_aero_live_wallpaper_effect_pass.js', 'engine/style.css',
@@ -36,6 +38,16 @@ async function check() {
     for (const name of ['unavailable.png', 'asset/image/aero_live/wallpaper/ocean_rings_base.png']) {
         assert.equal((await request(new URL(name, root), { method: 'HEAD' })).status, 404);
     }
+    const cast = 'asset/image/chara/';
+    const poses = await readdir(new URL(cast, output));
+    const verifyPose = async name => {
+        const file = cast + name;
+        const response = await request(new URL(file, root));
+        assert.equal(response.status, 200, name);
+        assert.ok((await readFile(new URL(file, output))).equals(Buffer.from(await response.arrayBuffer())), name);
+    };
+    for (let i = 0; i < poses.length; i += 3) await Promise.all(poses.slice(i, i + 3).map(verifyPose));
+    console.log('공개 캐릭터 원본 일치', poses.length);
     // 계약 버전이 없는 요청은 모델을 호출하기 전에 API에서 거부해야 합니다.
     const contract = await request(new URL('api', root), {
         method: 'POST', body: '{}',

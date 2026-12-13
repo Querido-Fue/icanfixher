@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import worker, { GAME_ORIGIN, GAME_PATH } from '../deploy/worker.mjs';
 
@@ -8,6 +9,31 @@ const staticEnv = {
     ASSETS: { fetch: (request) => Response.json({ url: request.url, method: request.method }) }
 };
 const settings = JSON.parse(await readFile(new URL('../wrangler.jsonc', import.meta.url)));
+
+test('캐릭터 표정과 포즈 10종의 원본과 배포 파일이 개편 전과 일치한다', async () => {
+    // 그래픽 개편을 시작한 89e56cd의 원본 PNG 바이트입니다.
+    const original = {
+        'v1.png': 'f81a23c07853d9066dcc95b93ff62db34438160099bfcc3650873ae1c7c652e7',
+        'vang.png': 'bb8fc00d412c0cd20c6869562d8848f27ce50b63673e060a61bcc467e01adb53',
+        'vang2.png': '7279ffbe32733da04a4accc8013c39cb802c78b297a34a9e8ca8e7d64be268e7',
+        'vclose1.png': 'ca02b97db85ee18f230a8dfadb100e305d79884b4a5ade489292a17fab24892c',
+        'vclose2.png': 'afcf8578db7f697914f405a01fe12b911907ddf98dcff325eb4f6a5f4051298e',
+        'vctrl.png': '36d74a7d574e81eca02266aaafce25d328bd0e0f0ad31cffd5c963d9c12fa6b1',
+        'vfru.png': 'ee37d620e8a010cfabf8b6db303bf14e837588aa2d1f8b8061cf60e7a4cbc0b3',
+        'vhap.png': 'b49d76ad7a4b29dfa9b2e692c58661b64e6fc450f76c4ba0b5fce7b840339962',
+        'vsad.png': '64eb0f414e2ebb995222d05d257da209d6b203044e83eb8888d7097713e4ec3a',
+        'vsur.png': 'f19167a1d19f0bde5c737bf6f2fad4587c8734ac1c89d3286a624ca0ec718269'
+    };
+    for (const dir of ['../project', '../dist' + GAME_PATH]) {
+        const folder = new URL(dir + '/asset/image/chara/', import.meta.url);
+        const names = await readdir(folder);
+        for (const [file, expected] of Object.entries(original)) {
+            assert.ok(names.includes(file));
+            const bytes = await readFile(new URL(file, folder));
+            assert.equal(createHash('sha256').update(bytes).digest('hex'), expected, file);
+        }
+    }
+});
 
 test('기존 게임의 두 경로와 서비스 바인딩만 사용한다', () => {
     assert.equal(settings.name, 'icanfixher-game');

@@ -21,19 +21,23 @@ try {
     const errors = [];
     const screenshot = async name => page.screenshot({ path: fileURLToPath(new URL(name + '.png', captures)) });
     page.on('pageerror', error => errors.push(error.stack || error.message));
+    page.on('requestfailed', req => {
+        if (req.url().startsWith(base.href)) errors.push([req.url(), req.failure()?.errorText]);
+    });
     page.on('console', msg => {
-        if (['error', 'warning'].includes(msg.type())) console.log(msg.type(), msg.text().slice(0, 300));
+        if (['error', 'warning'].includes(msg.type())) console.log(msg.type(), msg.location().url.split('?')[0], msg.text().slice(0, 300));
+        if (msg.location().url.startsWith('https://static.cloudflareinsights.com/')) return;
         if (msg.type() === 'error') errors.push(msg.text().slice(0, 300));
     });
     page.on('response', response => {
         if (response.status() >= 400) errors.push(response.status() + ' ' + response.url());
     });
-    await page.route('**/*', async route => {
+    // 공개 사이트에서는 정적 파일을 직접 받고 API 호출만 대체합니다.
+    await page.route(online ? new URL('api', base).href : '**/*', async route => {
         const url = new URL(route.request().url());
         if (!url.href.startsWith(base.href)) return route.abort();
         const name = url.pathname.slice(base.pathname.length) || 'index.html';
         if (name === 'api') return route.fulfill({ json: { ok: false, error: 'offline' } });
-        if (online) return route.continue();
         const local = new URL(name, root);
         assert.ok(local.href.startsWith(root.href));
         await route.fulfill({
@@ -52,6 +56,7 @@ try {
         await screenshot('studio');
         await page.getByRole('button', { name: /방송 시작/ }).click();
         await page.getByRole('textbox', { name: '플레이어 닉네임' }).waitFor();
+        await page.waitForFunction(() => window.Game.systemHandler.sceneSystem.scene?.renderer?.getWallpaperEffectStatus().ready);
         await frames(25);
         await screenshot('nickname');
         const first = await status();
