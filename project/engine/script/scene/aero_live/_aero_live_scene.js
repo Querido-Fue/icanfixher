@@ -182,6 +182,8 @@ export class AeroLiveScene extends BaseScene {
     constructor(sceneSystem, options = {}) {
         super(sceneSystem);
         this.options = options || {};
+        // 전환 도중에는 아직 SceneSystem.scene이 null이므로 DOM 입력을 공개하지 않습니다.
+        this.awaitingTransition = !!sceneSystem?.pendingTransition;
         this.isDestroyed = false;
         this.tutorialEnabled = this.options.tutorial === true
             || (this.options.tutorial !== false
@@ -278,7 +280,7 @@ export class AeroLiveScene extends BaseScene {
             skip: () => this.#skipTutorial()
         });
         this.onNavigationKey = event => {
-            if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+            if (this.awaitingTransition || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
             if (this.tutorial?.isActive() && (event.code === 'Space' || event.key === 'Enter')) {
                 event.preventDefault();
                 this.keyLatch.set('Space', true);
@@ -348,9 +350,15 @@ export class AeroLiveScene extends BaseScene {
         this.#handleKeyboardInput();
         this.#syncSnapshotState();
         this.#syncButtonStates();
-        for (const button of [...this.buttons]) {
-            if (this.buttons.includes(button) && button.visible) {
-                button.update();
+        // 네이티브 버튼이 있으면 화면에 표시된 위치에서만 클릭을 처리합니다.
+        // 세로 배치 전의 투명한 Canvas 버튼이 배경 터치에 반응하지 않게 합니다.
+        if (this.topicPicker?.root && this.controls?.root) {
+            if (this.tutorialAdvanceButton?.visible) this.tutorialAdvanceButton.update();
+            if (this.modalCancelButton?.visible) this.modalCancelButton.update();
+            if (this.modalConfirmButton?.visible) this.modalConfirmButton.update();
+        } else {
+            for (const button of [...this.buttons]) {
+                if (button.visible && this.buttons.includes(button)) button.update();
             }
         }
         this.#syncComposerDom();
@@ -394,8 +402,12 @@ export class AeroLiveScene extends BaseScene {
      * @returns {Promise<void>} 이미지 준비 대기 Promise입니다.
      * @override
      */
-    whenReadyForTransition() {
-        return this.renderer?.whenReady?.() || Promise.resolve();
+    async whenReadyForTransition() {
+        await this.renderer?.whenReady?.();
+        if (this.isDestroyed || !this.awaitingTransition) return;
+        this.awaitingTransition = false;
+        // 리소스 로딩 중 회전한 화면에도 실제 표시 시점의 좌표를 사용합니다.
+        this.resize();
     }
 
     /**
@@ -796,6 +808,7 @@ export class AeroLiveScene extends BaseScene {
      * @private
      */
     #syncComposerDom() {
+        if (this.awaitingTransition) return;
         const help = this.tutorial?.getPresentation?.(this.layout);
         this.controls?.sync(this, help);
         this.report?.sync(this.mode === MODE_RESULTS ? this.snapshot : null, this.echoMemories, this.playerName);

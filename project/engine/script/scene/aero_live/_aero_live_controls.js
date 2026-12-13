@@ -101,7 +101,7 @@ export class AeroLiveControls {
         const message = broadcastText(core.text, scene.playerName);
         const selected = preview || !!scene.selectedCoreChatId;
         const row = scene.coreRowButtons[0];
-        const lift = preview ? 0 : this.hud.overhang;
+        const lift = preview ? 0 : this.hud.pinnedLift;
         if (row) row.y = scene.coreRow.rect.y - lift;
         const example = scene.layout.coreExample;
         this.#syncButton('core', preview ? {
@@ -120,7 +120,7 @@ export class AeroLiveControls {
         }
         for (const [index, button] of scene.coreButtons.entries()) {
             const { id, label } = button.aeroData;
-            if (id !== 'delete') button.y = scene.layout.coreActionRects[index].y - lift;
+            button.y = scene.layout.coreActionRects[index].y - (id === 'delete' ? this.hud.inputLift : lift);
             const visible = preview || button.visible;
             if (!visible) continue;
             this.#syncButton(id, preview ? { ...button, visible: true, clickAble: false } : button, label);
@@ -135,8 +135,9 @@ export class AeroLiveControls {
     #donation(scene, preview) {
         const donation = scene.snapshot.activeDonation;
         if (!donation && !preview) return '';
-        for (const button of scene.donationButtons) {
+        for (const [index, button] of scene.donationButtons.entries()) {
             const { id, label } = button.aeroData;
+            button.y = scene.layout.donationActionRects[index].y - this.hud.giftLift;
             this.#syncButton(id, button, label);
             const item = this.items.get(id);
             if (!item || item.node.textContent === label) continue;

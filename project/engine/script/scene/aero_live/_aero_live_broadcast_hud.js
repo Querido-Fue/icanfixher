@@ -1,3 +1,4 @@
+import { fitBroadcastKeyboard } from './_aero_live_broadcast_layout.mjs';
 import { broadcastText, clock, delta, displayedViewerCount, integer, number } from './_aero_live_display_text.mjs';
 
 export function node(tag, name, parent, label = '') {
@@ -60,6 +61,7 @@ export class AeroLiveBroadcastHud {
         this.revenue = node('span', '', footer);
         this.remaining = node('span', '', footer);
         this.live.addEventListener('click', () => {
+            if (this.inputLift || this.pan) this.composer.close();
             this.feed?.toggle(false);
             this.showMetrics(this.metrics.hidden);
         });
@@ -69,6 +71,7 @@ export class AeroLiveBroadcastHud {
         this.history.setAttribute('aria-controls', 'onair-history');
         this.history.title = '채팅 기록';
         this.history.addEventListener('click', () => {
+            if (this.inputLift || this.pan) this.composer.close();
             this.showMetrics(false);
             this.feed?.toggle();
         });
@@ -178,6 +181,40 @@ export class AeroLiveBroadcastHud {
         this.timeBar.style.setProperty('--time', Math.min(1, seconds / scene.timerMaximums.donation));
     }
 
+    #keyboard(scene, scale) {
+        this.composer = scene.composer;
+        const lift = (this.composer?.keyboardLift || 0) * scale;
+        const top = (this.composer?.keyboardTop || 0) * scale;
+        if (!lift && !this.inputLift && !top && !this.pan) {
+            this.pinnedLift = this.overhang;
+            this.inputLift = this.giftLift = 0;
+            return;
+        }
+        const core = !!scene.snapshot.activeCoreChat;
+        const donation = !!scene.snapshot.activeDonation;
+        const key = [lift, top, core, donation, this.overhang, scale].join('|');
+        if (this.keyboardKey === key && this.keyboardLayout === this.layout) return;
+        this.keyboardKey = key;
+        this.keyboardLayout = this.layout;
+        this.inputLift = lift;
+        this.pan = top;
+        const fit = lift || top ? fitBroadcastKeyboard(this.layout, {
+            lift, top, scale, overhang: this.overhang, core, donation
+        }) : null;
+        this.pinnedLift = fit?.coreLift ?? this.overhang;
+        this.giftLift = fit?.giftLift || 0;
+        this.commentBottom = fit ? Math.max(0, fit.limit / scale) : null;
+        this.commentTop = fit ? (top + this.layout.topBar.y + this.layout.topBar.h) / scale + 5 : 0;
+        this.subtitle.style.translate = lift ? '0 ' + (-lift / scale) + 'px' : '';
+        this.subtitle.style.visibility = fit?.hideCaption ? 'hidden' : '';
+        this.gift.style.translate = this.giftLift ? '0 ' + (-this.giftLift / scale) + 'px' : '';
+        this.gift.style.visibility = fit?.hideGiftCard ? 'hidden' : '';
+        const panel = this.root.parentElement;
+        panel.style.setProperty('--keyboard-pan', top / scale + 'px');
+        panel.classList.toggle('tight-keyboard', !!fit?.hideTools);
+        panel.classList.toggle('compact-gift', !!this.giftLift);
+    }
+
     sync(scene, scale, step) {
         const live = scene.mode === 'live' && !scene.earlyEndModalOpen;
         if (!live) {
@@ -210,6 +247,7 @@ export class AeroLiveBroadcastHud {
             this.line.tabIndex = overflow ? 0 : -1;
             this.line.classList.toggle('long', overflow);
         }
+        this.#keyboard(scene, scale);
         if (this.toast !== scene.toastText) {
             this.toast = scene.toastText;
             this.notice.hidden = !this.toast;

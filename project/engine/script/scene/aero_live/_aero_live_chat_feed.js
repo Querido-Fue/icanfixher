@@ -224,6 +224,17 @@ export class AeroLiveChatFeed {
             if (this.open) this.latest.hidden = this.#pinned();
             this.lastTime = -1;
         }
+        // 키보드 애니메이션 도중 댓글을 재시작하지 않고 완전히 보이는 줄만 남깁니다.
+        const top = scene.controls?.hud?.commentTop || 0;
+        const bottom = scene.controls?.hud?.commentBottom;
+        if (this.top !== top || this.bottom !== bottom || (bottom != null && this.lastTime === -1)) {
+            this.top = top;
+            this.bottom = bottom;
+            for (const { el, lane } of this.flying.values()) {
+                const { y } = this.path.rows[lane];
+                el.style.visibility = bottom != null && (y < top || y + this.path.line > bottom) ? 'hidden' : '';
+            }
+        }
         if (elapsedSeconds !== this.lastTime) this.#move(elapsedSeconds);
     }
 

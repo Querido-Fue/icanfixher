@@ -1,3 +1,4 @@
+import { keyboardViewport, onViewportChange } from './_aero_live_keyboard.mjs';
 import { getData } from 'data/data_handler.js';
 import { getCanvasOffset, getScaleRatio } from 'display/display_system.js';
 
@@ -58,6 +59,8 @@ export class AeroLiveDomComposer {
         if (!this.expanded) return;
         const restore = this.form.contains(document.activeElement);
         this.expanded = false;
+        this.compositionEnterSubmitGeneration += 1;
+        this.compositionEnterSubmitPending = false;
         this.#showField();
         this.#fitKeyboard();
         if (restore && this.visible && !this.disabled) this.launcher.focus({ preventScroll: true });
@@ -77,10 +80,10 @@ export class AeroLiveDomComposer {
 
     #fitKeyboard() {
         if (!this.form) return;
-        const viewport = globalThis.visualViewport;
-        const overlap = this.expanded && viewport
-            ? Math.max(0, this.fieldBottom + 12 - viewport.height - viewport.offsetTop) : 0;
-        this.form.style.setProperty('--lift', -overlap + 'px');
+        const viewport = this.expanded && this.visible ? keyboardViewport() : null;
+        this.keyboardTop = viewport?.top || 0;
+        this.keyboardLift = viewport ? Math.max(0, this.fieldBottom + 9 - viewport.bottom) : 0;
+        this.form.style.setProperty('--lift', -this.keyboardLift + 'px');
     }
 
     /** 입력창은 실시간 캔버스와 같은 좌표에서 열고, 모바일 키보드의 실제 높이를 반영합니다. */
@@ -109,7 +112,7 @@ export class AeroLiveDomComposer {
         });
         place(this.field, rect);
         place(this.launcher, launcher);
-        this.fieldBottom = offset.y + (rect.y + rect.h) / ratio;
+        this.fieldBottom = offset.y + Math.max(rect.y + rect.h, launcher.y + launcher.h) / ratio;
         this.form.style.setProperty('--field-height', rect.h / ratio + 'px');
         this.form.hidden = !state.visible;
         this.input.disabled = this.sendButton.disabled = state.disabled;
@@ -139,9 +142,8 @@ export class AeroLiveDomComposer {
             return;
         }
         this.destroyed = true;
-        globalThis.visualViewport?.removeEventListener('resize', this.fitKeyboard);
-        globalThis.visualViewport?.removeEventListener('scroll', this.fitKeyboard);
-        this.fitKeyboard = this.onOpen = null;
+        this.offViewport?.();
+        this.offViewport = this.onOpen = null;
         if (this.form?.parentNode) {
             this.form.parentNode.removeChild(this.form);
         }
@@ -243,9 +245,7 @@ export class AeroLiveDomComposer {
         this.field.append(this.count, this.input, this.sendButton);
         this.form.append(this.launcher, this.field);
         this.input.addEventListener('input', () => this.#markDraft());
-        this.fitKeyboard = () => this.#fitKeyboard();
-        globalThis.visualViewport?.addEventListener('resize', this.fitKeyboard);
-        globalThis.visualViewport?.addEventListener('scroll', this.fitKeyboard);
+        this.offViewport = onViewportChange(() => this.#fitKeyboard());
         this.#showField();
         for (const eventName of ['mousedown', 'click']) {
             this.form.addEventListener(eventName, (event) => {

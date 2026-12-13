@@ -102,3 +102,29 @@ export function createBroadcastLayout({ x = 0, w, h, scaleRatio = 1, coreActions
         donationActionRects: grid(instructions, giftLeft, giftActionsY, giftWidth, actionH, 6)
     };
 }
+
+/**
+ * 키보드가 표시 영역 일부를 차지해도 카메라와 캐릭터의 원래 화각은 유지합니다.
+ * 응답에 필요한 채팅과 버튼을 먼저 확보하고, 여백이 없을 때만 자막·장식을 접습니다.
+ */
+export function fitBroadcastKeyboard(l, { lift, top, scale, overhang, core, donation }) {
+    const gap = 8 * scale;
+    const upper = top + l.topBar.y + l.topBar.h + 5 * scale;
+    const inputY = Math.min(l.composer.y, l.launcher.y) - lift;
+    const subtitleY = l.expandedCaption.y - lift - overhang;
+    let coreY = l.managedChatArea.y - lift - overhang;
+    const end = l.donationArea.y + l.donationArea.h;
+    const giftLift = donation ? Math.max(-top, end + gap - inputY) : 0;
+    const hideCaption = core ? coreY < upper
+        : subtitleY < (donation ? Math.max(upper, end - giftLift + gap) : upper);
+    if (core && hideCaption) coreY = inputY - gap - l.managedChatArea.h;
+    const giftTop = l.donationCard.y - giftLift;
+    const actionsY = l.donationActionRects[0].y - giftLift;
+    const hideGiftCard = donation && giftTop < top + gap;
+    const first = core ? coreY : donation ? (hideGiftCard ? actionsY : giftTop)
+        : hideCaption ? inputY : subtitleY;
+    return {
+        coreLift: l.managedChatArea.y - coreY, giftLift, hideCaption, hideGiftCard,
+        hideTools: first < upper, limit: first - gap
+    };
+}

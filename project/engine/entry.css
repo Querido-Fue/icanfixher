@@ -411,6 +411,23 @@
     .aero-entry .aero-entry-next { gap: .26em; }
     #aero-name-help { width: 90%; }
 }
+/* 모바일에서 키보드가 떠 있어도 입력, 확인과 오류 문구를 한 화면에 둡니다. */
+.aero-entry.aero-live-nickname-composer.with-keyboard {
+    position: fixed;
+    left: 50vw !important;
+    top: var(--name-center) !important;
+    transform: translate(-50%, -50%);
+    max-height: var(--name-room);
+    background-color: #e9fbffed;
+}
+@container (max-height: 180px) {
+    .with-keyboard .aero-headset { display: none; }
+    .with-keyboard h2 { margin-top: 5cqh; font-size: 16px; }
+    .with-keyboard .aero-name-line { margin-top: 6cqh; height: 30cqh; }
+    .with-keyboard input { font-size: 16px; }
+    .with-keyboard .aero-name-count, .with-keyboard #aero-name-help { font-size: 12px; }
+    .with-keyboard .aero-entry-next, .with-keyboard .aero-entry-back { font-size: 14px; }
+}
 @media (prefers-reduced-motion: reduce) {
     .aero-topic-preview, .aero-topic-preview .aero-topic-sprite { animation: none; }
     .aero-topic-row { transition: none; }

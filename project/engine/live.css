@@ -14,6 +14,12 @@
 .aero-live-controls { z-index: 3; --d: 1px; }
 .aero-live-composer { z-index: 3; }
 .aero-live-composer.is-open { z-index: 5; }
+.aero-live-controls :is(.onair-status,.onair-history,.aero-expand,[data-action=end],.onair-notice) {
+    translate: 0 var(--keyboard-pan, 0px);
+}
+.aero-live-controls.portrait.compact-gift .onair-donation { padding-left: calc(16 * var(--d)); }
+.aero-live-controls.tight-keyboard :is(.onair-status,.onair-history,.aero-expand,[data-action=end]),
+.aero-live-controls.compact-gift ~ .onair-gift-image { visibility: hidden; }
 .aero-live-controls *, .aero-live-composer *, .aero-feed * { box-sizing: border-box; }
 :is(.aero-live-controls, .aero-live-composer, .aero-feed) [hidden],
 :is(.aero-live-controls, .aero-live-composer, .aero-comments, .aero-feed)[hidden] { display: none !important; }

@@ -1,3 +1,4 @@
+import { keyboardViewport, onViewportChange } from './_aero_live_keyboard.mjs';
 import { getData } from 'data/data_handler.js';
 import { getCanvasOffset, getScaleRatio } from 'display/display_system.js';
 import {
@@ -22,6 +23,7 @@ export class AeroLiveNicknameComposer {
         this.compositionSuppressionGeneration = 0;
         this.lastSyncSignature = '';
         this.#createDom();
+        this.offViewport = onViewportChange(() => this.#fitKeyboard());
     }
 
     getValue() {
@@ -63,6 +65,19 @@ export class AeroLiveNicknameComposer {
                 if (!this.destroyed && this.visible) this.focus();
             });
         }
+        this.#fitKeyboard();
+    }
+
+    #fitKeyboard() {
+        if (!this.visible || !this.form) return;
+        const vp = keyboardViewport();
+        this.form.classList.toggle('with-keyboard', !!vp);
+        if (vp) {
+            const compact = vp.height < 265;
+            const available = compact ? Math.min(vp.height - 12, 178) : vp.height * .71;
+            this.form.style.setProperty('--name-center', vp.top + vp.height * (compact ? .5 : .57) + 'px');
+            this.form.style.setProperty('--name-room', Math.max(98, available) + 'px');
+        }
     }
 
     #showError(reason) {
@@ -78,6 +93,7 @@ export class AeroLiveNicknameComposer {
     destroy() {
         if (this.destroyed) return;
         this.destroyed = true;
+        this.offViewport?.();
         this.form?.remove();
         this.form = this.host = this.help = this.counter = this.input = this.submitButton = null;
         this.compositionActive = false;
